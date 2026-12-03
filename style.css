@@ -361,3 +361,4 @@ svg.flame { fill: currentColor; stroke: none; }
 .wbox.shown input { border-color: var(--btn); background: #fff; color: var(--primary); }
 .wbox .fix { font-size: 0.8rem; line-height: 1.4; margin-top: 3px; color: #138a4f; font-weight: 700; }
 #typing-actions .chips { margin-top: 14px; }
+.grade-row #next-btn { flex: 1; width: auto; }

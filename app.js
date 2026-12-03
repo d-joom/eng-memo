@@ -208,6 +208,7 @@ let queue = [];
 let current = null;
 let session = { total: 0, right: 0, wrong: 0, graded: new Set() };
 let hintLevel = 0;
+let lastResult = false; // 입력식 채점 결과 (true = 맞음)
 let flipped = false;
 
 let stale = false; // 설정/데이터가 바뀌면 다음에 암기 탭을 열 때 새로 출제
@@ -382,9 +383,13 @@ function nextCard() {
   current = queue.shift();
   if (!current) return finishStudy();
   hintLevel = 0;
-  // 채점 버튼 원래대로 (힌트/모르겠음으로 바뀐 상태 되돌림)
-  show($('#mark-right'), true);
-  $('#mark-wrong').textContent = settings.mode === 'card' ? '몰랐음' : '틀림';
+  // 카드식: 알았음/몰랐음 직접 선택 / 입력식: 결과에 따라 자동, 다음 문장 버튼만
+  const cardMode = settings.mode === 'card';
+  show($('#mark-right'), cardMode);
+  show($('#mark-wrong'), cardMode);
+  show($('#next-btn'), !cardMode);
+  $('#mark-right').style.opacity = 1;
+  $('#mark-wrong').style.opacity = 1;
   flipped = false;
   const isCard = settings.mode === 'card';
   const front = isCard && settings.dir === 'en' ? current.en : current.ko;
@@ -514,20 +519,17 @@ function check(gaveUp) {
     : forced
       ? `<div class="verdict ng">${answers.length}단어 중 ${correct}개 맞음 · 힌트 사용으로 틀림 처리</div>`
       : all
-        ? '<div class="verdict ok">정확해요! 👍</div>'
-        : `<div class="verdict ng">${answers.length}단어 중 ${correct}개 맞음</div>`;
+        ? '<div class="verdict ok">정확해요! 👍 맞음 처리</div>'
+        : `<div class="verdict ng">${answers.length}단어 중 ${correct}개 맞음 · 틀림 처리</div>`;
   let html = `${verdict}<div class="label">정답</div><div class="line">${esc(current.en)}</div>`;
   if (current.note) html += `<div class="label">설명</div><div class="line note">${esc(current.note)}</div>`;
   $('#result').innerHTML = html;
   show($('#typing-actions'), false);
   show($('#reveal-area'), true);
   // 자동 판정을 강조하되, 반대 버튼으로 바꿀 수 있음
-  const good = all && !forced;
-  show($('#mark-right'), !forced);
-  if (forced) $('#mark-wrong').textContent = '다음 (틀림 처리)';
-  $('#mark-right').style.opacity = good ? 1 : 0.6;
-  $('#mark-wrong').style.opacity = good ? 0.6 : 1;
-  (good ? $('#mark-right') : $('#mark-wrong')).focus();
+  // 입력 결과로 맞음/틀림 자동 결정 → '다음 문장'을 누르면 기록
+  lastResult = all && !forced;
+  $('#next-btn').focus();
   if (settings.autoSpeak) speak(current.en);
 }
 $('#check-btn').addEventListener('click', () => check(false));
@@ -566,6 +568,7 @@ function grade(right) {
   nextCard();
 }
 $('#mark-right').addEventListener('click', () => grade(true));
+$('#next-btn').addEventListener('click', () => grade(lastResult));
 $('#mark-wrong').addEventListener('click', () => grade(false));
 $('#speak-answer').addEventListener('click', () => current && speak(current.en));
 
