@@ -136,3 +136,8 @@ button.full { width: 100%; padding: 14px; }
 .result:empty { display: none; }
 .row.center { justify-content: center; }
 #study-done .row { margin-top: 16px; }
+
+/* 여러 줄 설명 */
+.note { white-space: pre-line; text-align: left; }
+.back .note { margin-top: 12px; font-size: 0.85rem; line-height: 1.6; background: var(--bg); border-radius: 8px; padding: 10px 12px; }
+.result .line.note { font-size: 0.9rem; line-height: 1.6; }

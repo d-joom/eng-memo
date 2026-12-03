@@ -13,7 +13,7 @@ let settings = Object.assign(
 );
 
 // 기본 문장(seed.js의 SEED). 버전을 올리면 기존 사용자에게도 새 기본 문장이 추가됨
-const SEED_VERSION = 2;
+const SEED_VERSION = 3;
 const seedCards = () => {
   const now = Date.now();
   return SEED.map(([ko, en, note], i) => ({
@@ -36,8 +36,15 @@ function load() {
   if (list === null) {
     list = seedCards(); // 첫 방문
   } else if ((settings.seedVersion || 1) < SEED_VERSION) {
-    // v1의 기초 10문장(seed0~9)은 빼고 새 기본 문장으로 교체
-    list = mergeSeed(list.filter((c) => !/^seed\d+$/.test(c.id))).list;
+    // v1의 기초 10문장(seed0~9)은 빼고, 이미 있는 기본 문장은 최신 설명으로 갱신한 뒤 빠진 것 추가
+    const fresh = new Map(seedCards().map((c) => [c.id, c]));
+    list = list
+      .filter((c) => !/^seed\d+$/.test(c.id))
+      .map((c) => {
+        const f = fresh.get(c.id);
+        return f && f.en === c.en ? { ...c, ko: f.ko, note: f.note } : c;
+      });
+    list = mergeSeed(list).list;
   } else {
     return list;
   }
@@ -158,7 +165,7 @@ function cardItem(c) {
   return `<li>
     <div class="en">${esc(c.en)}</div>
     <div class="ko">${esc(c.ko)}</div>
-    ${c.note ? `<div class="ko">📝 ${esc(c.note)}</div>` : ''}
+    ${c.note ? `<div class="ko note">📝 ${esc(c.note)}</div>` : ''}
     <div class="meta">
       <span class="badge">${c.box}/${INTERVALS.length - 1}단계</span>
       <span>${due}</span>
@@ -283,7 +290,7 @@ function flip() {
   if (!current || flipped || settings.mode !== 'card') return;
   flipped = true;
   const back = settings.dir === 'en' ? current.ko : current.en;
-  $('#back').innerHTML = esc(back) + (current.note ? `<div class="note-line">📝 ${esc(current.note)}</div>` : '');
+  $('#back').innerHTML = esc(back) + (current.note ? `<div class="note-line note">📝 ${esc(current.note)}</div>` : '');
   show($('#back'), true);
   show($('#flip-area'), false);
   show($('#reveal-area'), true);
@@ -337,7 +344,7 @@ function check(gaveUp) {
        <div class="label">정답</div><div class="line">${esc(current.en)}</div>` +
       (d.exact ? '' : `<div class="label">빠진/다른 단어</div><div class="line">${d.ansHtml}</div>`);
   }
-  if (current.note) html += `<div class="label">메모</div><div class="line">${esc(current.note)}</div>`;
+  if (current.note) html += `<div class="label">설명</div><div class="line note">${esc(current.note)}</div>`;
   $('#result').innerHTML = html;
   show($('#typing-area'), false);
   show($('#reveal-area'), true);
