@@ -382,6 +382,9 @@ function nextCard() {
   current = queue.shift();
   if (!current) return finishStudy();
   hintLevel = 0;
+  // 채점 버튼 원래대로 (힌트/모르겠음으로 바뀐 상태 되돌림)
+  show($('#mark-right'), true);
+  $('#mark-wrong').textContent = settings.mode === 'card' ? '몰랐음' : '틀림';
   flipped = false;
   const isCard = settings.mode === 'card';
   const front = isCard && settings.dir === 'en' ? current.en : current.ko;
@@ -504,20 +507,27 @@ function check(gaveUp) {
     if (!ok) wrap.insertAdjacentHTML('beforeend', `<span class="fix">${esc(answers[i])}</span>`);
   });
   const all = !gaveUp && !empty && correct === answers.length;
+  // 힌트를 썼거나 모르겠음/빈 답이면 무조건 틀림 처리
+  const forced = gaveUp || empty || hintLevel > 0;
   const verdict = gaveUp || empty
-    ? '<div class="verdict ng">정답을 확인하세요</div>'
-    : all
-      ? '<div class="verdict ok">정확해요! 👍</div>'
-      : `<div class="verdict ng">${answers.length}단어 중 ${correct}개 맞음</div>`;
+    ? '<div class="verdict ng">정답을 확인하세요 · 틀림 처리</div>'
+    : forced
+      ? `<div class="verdict ng">${answers.length}단어 중 ${correct}개 맞음 · 힌트 사용으로 틀림 처리</div>`
+      : all
+        ? '<div class="verdict ok">정확해요! 👍</div>'
+        : `<div class="verdict ng">${answers.length}단어 중 ${correct}개 맞음</div>`;
   let html = `${verdict}<div class="label">정답</div><div class="line">${esc(current.en)}</div>`;
   if (current.note) html += `<div class="label">설명</div><div class="line note">${esc(current.note)}</div>`;
   $('#result').innerHTML = html;
   show($('#typing-actions'), false);
   show($('#reveal-area'), true);
   // 자동 판정을 강조하되, 반대 버튼으로 바꿀 수 있음
-  $('#mark-right').style.opacity = all ? 1 : 0.6;
-  $('#mark-wrong').style.opacity = all ? 0.6 : 1;
-  (all ? $('#mark-right') : $('#mark-wrong')).focus();
+  const good = all && !forced;
+  show($('#mark-right'), !forced);
+  if (forced) $('#mark-wrong').textContent = '다음 (틀림 처리)';
+  $('#mark-right').style.opacity = good ? 1 : 0.6;
+  $('#mark-wrong').style.opacity = good ? 0.6 : 1;
+  (good ? $('#mark-right') : $('#mark-wrong')).focus();
   if (settings.autoSpeak) speak(current.en);
 }
 $('#check-btn').addEventListener('click', () => check(false));
