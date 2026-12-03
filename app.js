@@ -262,7 +262,7 @@ function autoStart() {
   const pending = t.ids.filter((id) => !t.done.includes(id));
   if (!pending.length) return doneScreen();
   // 아직 안 본 문장이 있으면 리스트로 먼저 보여주고, 퀴즈는 시작 버튼으로
-  const unseen = pending.filter((id) => !t.seen.includes(id));
+  const unseen = t.ids.filter((id) => !t.seen.includes(id));
   if (unseen.length) return showPreview(byIds(unseen), t.seen.length > 0);
   startStudy(byIds(pending));
 }
@@ -594,6 +594,21 @@ $('#seed-btn').addEventListener('click', () => {
   flash($('#settings-msg'), `기본 문장 ${r.added}개를 추가했어요.`);
 });
 
+// 문장은 그대로 두고 단계·복습일·맞음/틀림·오늘 기록만 초기화
+function resetStudy() {
+  const now = Date.now();
+  cards.forEach((c) => Object.assign(c, { box: 0, due: now, right: 0, wrong: 0 }));
+  save();
+  localStorage.removeItem(TODAY_KEY);
+  current = null;
+  stale = true;
+}
+$('#reset-study-btn').addEventListener('click', () => {
+  if (!confirm('문장은 그대로 두고 암기 기록(단계, 복습일, 맞음/틀림, 오늘 진행)만 지웁니다. 계속할까요?')) return;
+  resetStudy();
+  flash($('#settings-msg'), '암기 기록을 초기화했어요.');
+});
+
 $('#reset-btn').addEventListener('click', () => {
   if (!confirm('모든 문장과 학습 기록을 삭제합니다. 계속할까요?')) return;
   cards = [];
@@ -604,6 +619,12 @@ $('#reset-btn').addEventListener('click', () => {
 
 // 일부 브라우저는 음성 목록을 늦게 불러옴
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
+
+if (!settings.studyResetV1) {
+  resetStudy();
+  settings.studyResetV1 = true;
+  saveSettings();
+}
 
 renderWriteCount();
 enterStudy();
