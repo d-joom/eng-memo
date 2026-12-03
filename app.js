@@ -236,12 +236,22 @@ function getToday() {
 }
 function saveToday(t) { localStorage.setItem(TODAY_KEY, JSON.stringify(t)); }
 
-// 새로 배정할 문장 고르기: ① 복습 날짜가 된 문장(오래된 순) ② 새 문장(랜덤) ③ 나머지(복습일 가까운 순)
+// 등록 순서: 기본 문장(seed.js 순서) → 직접 등록한 문장(등록한 순서)
+function regOrder(a, b) {
+  const key = (c) => {
+    const m = /^d2-(\d+)$/.exec(c.id);
+    return m ? [0, +m[1]] : [1, c.created];
+  };
+  const [ga, va] = key(a), [gb, vb] = key(b);
+  return ga - gb || va - vb;
+}
+// 새로 배정할 문장 고르기: ① 복습 날짜가 된 문장(오래된 순) ② 새 문장(등록 순서) ③ 나머지(복습일 가까운 순)
+// 새 문장이 등록 순서라서 누가 처음 접속해도 같은 문장부터 시작함
 function pickMore(taken, n) {
   const used = new Set(taken);
   const rest = cards.filter((c) => !used.has(c.id));
   const dueReview = rest.filter((c) => c.box > 0 && isDue(c)).sort((a, b) => a.due - b.due);
-  const fresh = shuffle(rest.filter((c) => c.box === 0));
+  const fresh = rest.filter((c) => c.box === 0).sort(regOrder);
   const later = rest.filter((c) => c.box > 0 && !isDue(c)).sort((a, b) => a.due - b.due);
   return [...dueReview, ...fresh, ...later].slice(0, n).map((c) => c.id);
 }
@@ -623,6 +633,16 @@ if ('speechSynthesis' in window) speechSynthesis.getVoices();
 if (!settings.studyResetV1) {
   resetStudy();
   settings.studyResetV1 = true;
+  saveSettings();
+}
+
+// 등록 순서 출제로 바뀐 뒤 한 번만: 아직 아무것도 안 푼 오늘 세트는 새로 뽑기
+if (!settings.regOrderV1) {
+  try {
+    const t = JSON.parse(localStorage.getItem(TODAY_KEY));
+    if (t && !(t.done || []).length) localStorage.removeItem(TODAY_KEY);
+  } catch {}
+  settings.regOrderV1 = true;
   saveSettings();
 }
 
