@@ -13,8 +13,31 @@ let settings = Object.assign(
   JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')
 );
 
+// 첫 방문(저장 데이터가 아예 없을 때)에만 등록되는 기본 문장
+const SEED = [
+  ['안녕하세요, 만나서 반가워요.', 'Hi, nice to meet you.', '처음 만났을 때'],
+  ['어떻게 지내세요?', 'How are you doing?', ''],
+  ['잘 지내요, 고마워요.', "I'm good, thank you.", "I'm = I am"],
+  ['이름이 뭐예요?', "What's your name?", "What's = What is"],
+  ['어디 출신이에요?', 'Where are you from?', ''],
+  ['다시 한번 말해 줄 수 있어요?', 'Could you say that again?', 'Could you ~? : 정중한 부탁'],
+  ['화장실이 어디예요?', 'Where is the restroom?', 'restroom: 공공장소 화장실'],
+  ['이거 얼마예요?', 'How much is this?', ''],
+  ['도와주셔서 감사합니다.', 'Thank you for your help.', 'Thank you for + 명사/~ing'],
+  ['나중에 봐요.', 'See you later.', ''],
+];
+
 function load() {
-  try { return JSON.parse(localStorage.getItem(KEY)) || []; }
+  const raw = localStorage.getItem(KEY);
+  if (raw === null) {
+    const now = Date.now();
+    const seeded = SEED.map(([ko, en, note], i) => ({
+      id: 'seed' + i, ko, en, note, box: 0, due: now, created: now - i, right: 0, wrong: 0,
+    }));
+    localStorage.setItem(KEY, JSON.stringify(seeded));
+    return seeded;
+  }
+  try { return JSON.parse(raw) || []; }
   catch { return []; }
 }
 function save() { localStorage.setItem(KEY, JSON.stringify(cards)); }
