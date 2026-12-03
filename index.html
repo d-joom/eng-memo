@@ -2,140 +2,193 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" />
   <title>영작 암기장</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header>
-    <h1>영작 암기장</h1>
-    <nav>
-      <button class="tab active" data-tab="study">문장 암기</button>
-      <button class="tab" data-tab="write">문장 등록</button>
-      <button class="tab" data-tab="list">전체 리스트</button>
-      <button class="tab" data-tab="settings">설정</button>
-    </nav>
+  <header class="topbar">
+    <span class="topbar-side"></span>
+    <h1 id="page-title">문장 암기</h1>
+    <span class="topbar-side right" id="topbar-count"></span>
   </header>
 
   <main>
-    <!-- 문장 등록 -->
-    <section id="write" class="panel">
-      <form id="write-form">
-        <input type="hidden" id="edit-id" />
-        <label>한국어 (뜻)
-          <textarea id="ko" rows="2" placeholder="예) 나는 매일 아침 커피를 마셔." required></textarea>
-        </label>
-        <label>영어 문장
-          <textarea id="en" rows="2" placeholder="예) I drink coffee every morning." required></textarea>
-        </label>
-        <label>메모 · 설명 (선택)
-          <textarea id="note" rows="3" placeholder="패턴, 문법 포인트, 예문 등"></textarea>
-        </label>
-        <div class="row">
-          <button type="button" id="speak-en" class="ghost">🔊 듣기</button>
-          <span class="spacer"></span>
-          <button type="button" id="cancel-edit" class="ghost hidden">취소</button>
-          <button type="submit" id="save-btn">등록</button>
-        </div>
-      </form>
-      <p id="write-msg" class="msg"></p>
-      <p class="stats" id="write-count"></p>
-    </section>
-
     <!-- 문장 암기 -->
     <section id="study" class="panel active">
       <div id="study-card" class="hidden">
-        <p class="progress" id="progress"></p>
         <div class="card-box" id="card-box">
-          <div class="prompt" id="prompt"></div>
-          <div class="back hidden" id="back"></div>
-          <div class="note-line" id="card-note"></div>
+          <div class="card-top">
+            <span class="chip"></span>
+            <span class="card-brand">ENG MEMO</span>
+          </div>
+          <div class="card-body">
+            <div class="prompt" id="prompt"></div>
+            <div class="back hidden" id="back"></div>
+          </div>
+          <div class="card-strip">
+            <span>진행</span>
+            <span class="progress" id="progress"></span>
+          </div>
         </div>
+        <div class="note-line" id="card-note"></div>
 
         <div id="flip-area">
-          <button id="flip-btn" class="full">뒤집기 (Space)</button>
+          <button id="flip-btn" class="full">카드 뒤집기</button>
+          <p class="hint-text">카드를 탭하거나 Space</p>
         </div>
 
         <div id="typing-area">
-          <textarea id="answer" rows="2" placeholder="영어로 작문해 보세요 (Enter: 확인)"></textarea>
-          <div class="row">
-            <button id="hint-btn" class="ghost">힌트</button>
-            <button id="giveup-btn" class="ghost">모르겠음</button>
-            <span class="spacer"></span>
-            <button id="check-btn">확인</button>
+          <div class="section-label">영어로 작문하기</div>
+          <textarea id="answer" rows="3" placeholder="영어 문장을 입력하세요 (Enter: 확인)"></textarea>
+          <div class="chips">
+            <button id="hint-btn" class="pill">힌트</button>
+            <button id="giveup-btn" class="pill">모르겠음</button>
           </div>
+          <button id="check-btn" class="full">확인</button>
         </div>
 
         <div id="reveal-area" class="hidden">
           <div class="result" id="result"></div>
-          <div class="row">
-            <button id="speak-answer" class="ghost">🔊</button>
-            <span class="spacer"></span>
-            <button id="mark-wrong" class="bad">틀림</button>
-            <button id="mark-right" class="good">맞음</button>
+          <div class="grade-row">
+            <button id="speak-answer" class="icon-btn" aria-label="발음 듣기">
+              <svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+            </button>
+            <button id="mark-wrong" class="soft">틀림</button>
+            <button id="mark-right">맞음</button>
           </div>
+          <p class="hint-text" id="key-hint">← 몰랐음 · → 알았음</p>
         </div>
       </div>
 
       <div id="study-done" class="hidden">
-        <p class="big" id="done-icon"></p>
+        <div class="done-ring"><span id="done-icon"></span></div>
         <p id="done-summary"></p>
-        <div class="row wrap center">
-          <button id="go-write" class="ghost hidden">문장 등록하러 가기</button>
-          <button id="again-due" class="hidden">다시 하기</button>
-          <button id="again-all" class="ghost hidden">전체 랜덤으로 더 하기</button>
+        <div class="stack">
+          <button id="again-due" class="full hidden">다시 하기</button>
+          <button id="again-all" class="full hidden">전체 랜덤으로 더 하기</button>
+          <button id="go-write" class="full hidden">문장 등록하러 가기</button>
         </div>
       </div>
     </section>
 
+    <!-- 문장 등록 -->
+    <section id="write" class="panel">
+      <form id="write-form">
+        <input type="hidden" id="edit-id" />
+        <div class="field">
+          <label for="ko">한국어 (뜻)</label>
+          <textarea id="ko" rows="2" placeholder="예) 나는 매일 아침 커피를 마셔." required></textarea>
+        </div>
+        <div class="field">
+          <label for="en">영어 문장</label>
+          <textarea id="en" rows="2" placeholder="예) I drink coffee every morning." required></textarea>
+        </div>
+        <div class="field">
+          <label for="note">메모 · 설명 (선택)</label>
+          <textarea id="note" rows="3" placeholder="패턴, 문법 포인트, 예문 등"></textarea>
+        </div>
+        <div class="chips">
+          <button type="button" id="speak-en" class="pill"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>발음 듣기</button>
+          <button type="button" id="cancel-edit" class="pill hidden">수정 취소</button>
+        </div>
+        <button type="submit" id="save-btn" class="full">등록</button>
+      </form>
+      <p id="write-msg" class="msg"></p>
+      <p class="stats center" id="write-count"></p>
+    </section>
+
     <!-- 전체 리스트 -->
     <section id="list" class="panel">
-      <input id="search" type="search" placeholder="검색 (한국어/영어/메모)" />
-      <p class="stats" id="list-info"></p>
+      <div class="search-box">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="search" type="search" placeholder="한국어 · 영어 · 메모 검색" />
+      </div>
+      <p class="section-label" id="list-info"></p>
       <ul id="all-list" class="cards"></ul>
     </section>
 
     <!-- 설정 -->
     <section id="settings" class="panel">
-      <h2>암기 설정</h2>
-      <div class="opt-label">암기 방식</div>
-      <div class="seg" data-setting="mode">
-        <button data-value="card">카드식</button>
-        <button data-value="type">입력식</button>
-      </div>
-      <p class="desc" id="mode-desc"></p>
-
-      <div id="dir-group">
-        <div class="opt-label">카드 앞면</div>
-        <div class="seg" data-setting="dir">
-          <button data-value="ko">한국어</button>
-          <button data-value="en">영어</button>
+      <div class="hero-card">
+        <div class="hero-top"><span>암기 설정</span><span>STUDY</span></div>
+        <div class="opt-label">암기 방식</div>
+        <div class="seg" data-setting="mode">
+          <button data-value="card">카드식</button>
+          <button data-value="type">입력식</button>
         </div>
+        <p class="desc" id="mode-desc"></p>
+
+        <div id="dir-group">
+          <div class="opt-label">카드 앞면</div>
+          <div class="seg" data-setting="dir">
+            <button data-value="ko">한국어</button>
+            <button data-value="en">영어</button>
+          </div>
+        </div>
+
+        <div class="opt-label">출제 범위</div>
+        <div class="seg" data-setting="scope">
+          <button data-value="due">오늘 복습</button>
+          <button data-value="all">전체 랜덤</button>
+        </div>
+        <p class="desc" id="scope-desc"></p>
       </div>
 
-      <div class="opt-label">출제 범위</div>
-      <div class="seg" data-setting="scope">
-        <button data-value="due">오늘 복습할 문장</button>
-        <button data-value="all">전체 랜덤</button>
-      </div>
-      <p class="desc" id="scope-desc"></p>
-
-      <h2>데이터</h2>
-      <p class="desc">데이터는 이 기기의 브라우저에만 저장됩니다. 브라우저 데이터(쿠키 등)를 삭제하면 초기화되니 필요하면 백업해 두세요.</p>
-      <div class="row wrap">
-        <button id="export-btn">백업 내보내기</button>
-        <label class="button ghost">백업 불러오기<input type="file" id="import-file" accept=".json,application/json" hidden /></label>
-      </div>
-      <button id="seed-btn" class="ghost">기본 회화 100문장 다시 불러오기</button>
-      <label style="margin-top:16px">발음 속도 <span id="rate-val"></span>
+      <div class="group">
+        <div class="row-item">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></span>
+          <span class="grow">발음 속도</span>
+          <span class="val" id="rate-val"></span>
+        </div>
         <input type="range" id="tts-rate" min="0.5" max="1.5" step="0.1" />
-      </label>
-      <label class="inline"><input type="checkbox" id="auto-speak" /> 정답 확인 시 자동으로 발음 듣기</label>
-      <hr />
-      <button id="reset-btn" class="bad">모든 데이터 초기화</button>
-      <p id="settings-msg" class="msg"></p>
+        <label class="row-item">
+          <span class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span>
+          <span class="grow">정답 확인 시 자동 발음</span>
+          <input type="checkbox" id="auto-speak" class="switch" />
+        </label>
+      </div>
+
+      <div class="group">
+        <button id="export-btn" class="row-item">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg></span><span class="grow">백업 내보내기</span><span class="chev">›</span>
+        </button>
+        <label class="row-item">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M12 20V9m-5 5 5-5 5 5M5 4h14"/></svg></span><span class="grow">백업 불러오기</span><span class="chev">›</span>
+          <input type="file" id="import-file" accept=".json,application/json" hidden />
+        </label>
+        <button id="seed-btn" class="row-item">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 2V5z"/><path d="M4 20a2 2 0 0 0 2 2h12v-4"/></svg></span><span class="grow">기본 회화 100문장 다시 불러오기</span><span class="chev">›</span>
+        </button>
+        <button id="reset-btn" class="row-item danger">
+          <span class="ico"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></span><span class="grow">모든 데이터 초기화</span><span class="chev">›</span>
+        </button>
+      </div>
+      <p id="settings-msg" class="msg center"></p>
+      <p class="desc center">데이터는 이 기기의 브라우저에만 저장돼요.<br />브라우저 데이터를 지우면 초기화되니 가끔 백업해 두세요.</p>
     </section>
   </main>
+
+  <nav class="tabbar">
+    <button class="tab active" data-tab="study" data-title="문장 암기">
+      <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M7 15h4"/></svg>
+      <span>암기</span>
+    </button>
+    <button class="tab" data-tab="write" data-title="문장 등록">
+      <svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/></svg>
+      <span>등록</span>
+    </button>
+    <button class="tab" data-tab="list" data-title="전체 리스트">
+      <svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/></svg>
+      <span>리스트</span>
+    </button>
+    <button class="tab" data-tab="settings" data-title="설정">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      <span>설정</span>
+    </button>
+  </nav>
 
   <script src="seed.js"></script>
   <script src="app.js"></script>

@@ -79,7 +79,11 @@ document.querySelectorAll('nav .tab').forEach((btn) =>
 );
 function showTab(name) {
   activeTab = name;
-  document.querySelectorAll('nav .tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
+  document.querySelectorAll('nav .tab').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === name);
+    if (b.dataset.tab === name) $('#page-title').textContent = b.dataset.title;
+  });
+  window.scrollTo({ top: 0 });
   document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === name));
   if (name === 'write') renderWriteCount();
   if (name === 'study') enterStudy();
@@ -165,13 +169,13 @@ function cardItem(c) {
   return `<li>
     <div class="en">${esc(c.en)}</div>
     <div class="ko">${esc(c.ko)}</div>
-    ${c.note ? `<div class="ko note">📝 ${esc(c.note)}</div>` : ''}
+    ${c.note ? `<div class="ko note">${esc(c.note)}</div>` : ''}
     <div class="meta">
       <span class="badge">${c.box}/${INTERVALS.length - 1}단계</span>
       <span>${due}</span>
       <span>✔${c.right} ✘${c.wrong}</span>
       <span class="spacer"></span>
-      <button class="small ghost" data-act="speak" data-id="${c.id}">🔊</button>
+      <button class="small ghost" data-act="speak" data-id="${c.id}" aria-label="발음 듣기"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
       <button class="small ghost" data-act="edit" data-id="${c.id}">수정</button>
       <button class="small ghost" data-act="del" data-id="${c.id}">삭제</button>
     </div>
@@ -252,6 +256,7 @@ function startStudy(list) {
   const isCard = settings.mode === 'card';
   $('#mark-right').textContent = isCard ? '알았음' : '맞음';
   $('#mark-wrong').textContent = isCard ? '몰랐음' : '틀림';
+  show($('#key-hint'), isCard);
   nextCard();
 }
 
@@ -290,7 +295,7 @@ function flip() {
   if (!current || flipped || settings.mode !== 'card') return;
   flipped = true;
   const back = settings.dir === 'en' ? current.ko : current.en;
-  $('#back').innerHTML = esc(back) + (current.note ? `<div class="note-line note">📝 ${esc(current.note)}</div>` : '');
+  $('#back').innerHTML = esc(back) + (current.note ? `<div class="note-line note">${esc(current.note)}</div>` : '');
   show($('#back'), true);
   show($('#flip-area'), false);
   show($('#reveal-area'), true);
