@@ -7,7 +7,6 @@ const SETTINGS_KEY = 'english-memo-settings';
 const INTERVALS = [0, 1, 3, 7, 14, 30];
 const DAY = 24 * 60 * 60 * 1000;
 
-let cards = load();
 let settings = Object.assign(
   { rate: 0.9, mode: 'card', dir: 'ko', scope: 'due', autoSpeak: true },
   JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')
@@ -40,6 +39,8 @@ function load() {
   try { return JSON.parse(raw) || []; }
   catch { return []; }
 }
+let cards = load();
+
 function save() { localStorage.setItem(KEY, JSON.stringify(cards)); }
 function saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
 
