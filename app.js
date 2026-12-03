@@ -12,32 +12,39 @@ let settings = Object.assign(
   JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')
 );
 
-// 첫 방문(저장 데이터가 아예 없을 때)에만 등록되는 기본 문장
-const SEED = [
-  ['안녕하세요, 만나서 반가워요.', 'Hi, nice to meet you.', '처음 만났을 때'],
-  ['어떻게 지내세요?', 'How are you doing?', ''],
-  ['잘 지내요, 고마워요.', "I'm good, thank you.", "I'm = I am"],
-  ['이름이 뭐예요?', "What's your name?", "What's = What is"],
-  ['어디 출신이에요?', 'Where are you from?', ''],
-  ['다시 한번 말해 줄 수 있어요?', 'Could you say that again?', 'Could you ~? : 정중한 부탁'],
-  ['화장실이 어디예요?', 'Where is the restroom?', 'restroom: 공공장소 화장실'],
-  ['이거 얼마예요?', 'How much is this?', ''],
-  ['도와주셔서 감사합니다.', 'Thank you for your help.', 'Thank you for + 명사/~ing'],
-  ['나중에 봐요.', 'See you later.', ''],
-];
+// 기본 문장(seed.js의 SEED). 버전을 올리면 기존 사용자에게도 새 기본 문장이 추가됨
+const SEED_VERSION = 2;
+const seedCards = () => {
+  const now = Date.now();
+  return SEED.map(([ko, en, note], i) => ({
+    id: 'd2-' + i, ko, en, note, box: 0, due: now, created: now - i, right: 0, wrong: 0,
+  }));
+};
+// 이미 있는 문장(id 또는 영어 문장이 같은 것)은 건너뛰고 기본 문장 추가
+function mergeSeed(list) {
+  const ids = new Set(list.map((c) => c.id));
+  const ens = new Set(list.map((c) => c.en.trim().toLowerCase()));
+  const add = seedCards().filter((c) => !ids.has(c.id) && !ens.has(c.en.toLowerCase()));
+  return { list: list.concat(add), added: add.length };
+}
 
 function load() {
   const raw = localStorage.getItem(KEY);
-  if (raw === null) {
-    const now = Date.now();
-    const seeded = SEED.map(([ko, en, note], i) => ({
-      id: 'seed' + i, ko, en, note, box: 0, due: now, created: now - i, right: 0, wrong: 0,
-    }));
-    localStorage.setItem(KEY, JSON.stringify(seeded));
-    return seeded;
+  let list;
+  try { list = raw === null ? null : JSON.parse(raw) || []; }
+  catch { list = []; }
+  if (list === null) {
+    list = seedCards(); // 첫 방문
+  } else if ((settings.seedVersion || 1) < SEED_VERSION) {
+    // v1의 기초 10문장(seed0~9)은 빼고 새 기본 문장으로 교체
+    list = mergeSeed(list.filter((c) => !/^seed\d+$/.test(c.id))).list;
+  } else {
+    return list;
   }
-  try { return JSON.parse(raw) || []; }
-  catch { return []; }
+  settings.seedVersion = SEED_VERSION;
+  saveSettings();
+  localStorage.setItem(KEY, JSON.stringify(list));
+  return list;
 }
 let cards = load();
 
@@ -466,6 +473,15 @@ $('#import-file').addEventListener('change', async (e) => {
   } catch {
     flash($('#settings-msg'), '올바른 백업 파일이 아닙니다.', true);
   }
+});
+
+$('#seed-btn').addEventListener('click', () => {
+  const r = mergeSeed(cards);
+  if (!r.added) return flash($('#settings-msg'), '기본 문장이 이미 모두 등록되어 있어요.');
+  cards = r.list;
+  save();
+  stale = true;
+  flash($('#settings-msg'), `기본 문장 ${r.added}개를 추가했어요.`);
 });
 
 $('#reset-btn').addEventListener('click', () => {
