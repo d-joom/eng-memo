@@ -9,7 +9,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 let cards = load();
 let settings = Object.assign(
-  { rate: 0.9, mode: 'card', dir: 'ko', autoSpeak: true },
+  { rate: 0.9, mode: 'card', dir: 'ko', scope: 'due', autoSpeak: true },
   JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')
 );
 
@@ -35,7 +35,7 @@ function flash(el, text, isError) {
 }
 
 // ===== 탭 =====
-let activeTab = 'write';
+let activeTab = 'study';
 document.querySelectorAll('nav .tab').forEach((btn) =>
   btn.addEventListener('click', () => showTab(btn.dataset.tab))
 );
@@ -44,8 +44,9 @@ function showTab(name) {
   document.querySelectorAll('nav .tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('active', p.id === name));
   if (name === 'write') renderWriteCount();
-  if (name === 'study') renderStudyStart();
+  if (name === 'study') enterStudy();
   if (name === 'list') renderList();
+  if (name === 'settings') renderSettings();
 }
 
 // ===== 발음(TTS) =====
@@ -165,35 +166,37 @@ let session = { total: 0, right: 0, wrong: 0, graded: new Set() };
 let hintLevel = 0;
 let flipped = false;
 
-// 방식/방향 선택 버튼
-document.querySelectorAll('.seg').forEach((seg) => {
-  seg.addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    settings[seg.dataset.setting] = b.dataset.value;
-    saveSettings();
-    renderStudyStart();
-  });
-});
+let stale = false; // 설정/데이터가 바뀌면 다음에 암기 탭을 열 때 새로 출제
 
-function renderStudyStart() {
-  if (!$('#study-card').classList.contains('hidden')) return; // 학습 중이면 그대로
-  document.querySelectorAll('.seg').forEach((seg) =>
-    seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', settings[seg.dataset.setting] === b.dataset.value))
-  );
-  const isCard = settings.mode === 'card';
-  $('#mode-desc').textContent = isCard
-    ? '카드를 보고 떠올린 뒤 뒤집어서 확인하고, 알았는지 스스로 체크해요.'
-    : '한국어 뜻을 보고 영어 문장을 직접 입력하면 단어 단위로 채점해 줘요.';
-  show($('#dir-group'), isCard);
-
-  const due = cards.filter(isDue).length;
-  $('#due-info').textContent = cards.length
-    ? `오늘 복습할 문장 ${due}개 / 전체 ${cards.length}개`
-    : '먼저 문장 등록 탭에서 문장을 추가하세요.';
-  $('#start-due').disabled = !due;
-  $('#start-all').disabled = !cards.length;
+// 암기 탭에 들어오면 진행 중인 세션을 이어가고, 없으면 설정값대로 바로 출제
+function enterStudy() {
+  if (current && !stale) return;
+  autoStart(settings.scope);
 }
+function autoStart(scope) {
+  stale = false;
+  current = null;
+  queue = [];
+  const list = scope === 'all' ? cards : cards.filter(isDue);
+  if (list.length) return startStudy(list);
+  showDone(
+    cards.length ? '✅' : '📝',
+    cards.length ? '오늘 복습할 문장을 모두 끝냈어요!' : '아직 등록된 문장이 없어요.',
+    { write: !cards.length, all: cards.length > 0 }
+  );
+}
+function showDone(icon, text, btns) {
+  show($('#study-card'), false);
+  show($('#study-done'), true);
+  $('#done-icon').textContent = icon;
+  $('#done-summary').textContent = text;
+  show($('#go-write'), !!btns.write);
+  show($('#again-due'), !!btns.again);
+  show($('#again-all'), !!btns.all);
+}
+$('#go-write').addEventListener('click', () => showTab('write'));
+$('#again-due').addEventListener('click', () => autoStart(settings.scope));
+$('#again-all').addEventListener('click', () => autoStart('all'));
 
 function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) {
@@ -206,7 +209,6 @@ function startStudy(list) {
   if (!list.length) return;
   queue = shuffle([...list]);
   session = { total: queue.length, right: 0, wrong: 0, graded: new Set() };
-  show($('#study-start'), false);
   show($('#study-done'), false);
   show($('#study-card'), true);
   const isCard = settings.mode === 'card';
@@ -214,14 +216,6 @@ function startStudy(list) {
   $('#mark-wrong').textContent = isCard ? '몰랐음' : '틀림';
   nextCard();
 }
-$('#start-due').addEventListener('click', () => startStudy(cards.filter(isDue)));
-$('#start-all').addEventListener('click', () => startStudy(cards));
-$('#quit-study').addEventListener('click', finishStudy);
-$('#back-study').addEventListener('click', () => {
-  show($('#study-done'), false);
-  show($('#study-start'), true);
-  renderStudyStart();
-});
 
 function nextCard() {
   current = queue.shift();
@@ -370,17 +364,40 @@ document.addEventListener('keydown', (e) => {
 });
 
 function finishStudy() {
-  const done = session.right + session.wrong;
+  const isCard = settings.mode === 'card';
   queue = [];
   current = null;
-  show($('#study-card'), false);
-  show($('#study-done'), true);
-  $('#done-summary').textContent = done
-    ? `${done}문장 학습 · ${settings.mode === 'card' ? '알았음' : '맞음'} ${session.right} · ${settings.mode === 'card' ? '몰랐음' : '틀림'} ${session.wrong}`
-    : '학습한 문장이 없어요.';
+  showDone('🎉',
+    `${session.right + session.wrong}문장 학습 · ${isCard ? '알았음' : '맞음'} ${session.right} · ${isCard ? '몰랐음' : '틀림'} ${session.wrong}`,
+    { again: settings.scope === 'all', all: settings.scope === 'due' }
+  );
 }
 
 // ===== 설정 =====
+document.querySelectorAll('.seg').forEach((seg) => {
+  seg.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b || settings[seg.dataset.setting] === b.dataset.value) return;
+    settings[seg.dataset.setting] = b.dataset.value;
+    saveSettings();
+    stale = true;
+    renderSettings();
+  });
+});
+function renderSettings() {
+  document.querySelectorAll('.seg').forEach((seg) =>
+    seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', settings[seg.dataset.setting] === b.dataset.value))
+  );
+  const isCard = settings.mode === 'card';
+  $('#mode-desc').textContent = isCard
+    ? '카드를 보고 떠올린 뒤 뒤집어서 확인하고, 알았는지 스스로 체크해요.'
+    : '한국어 뜻을 보고 영어 문장을 직접 입력하면 단어 단위로 채점해 줘요.';
+  show($('#dir-group'), isCard);
+  $('#scope-desc').textContent = settings.scope === 'due'
+    ? `복습 일정에 따라 오늘 볼 문장만 나와요. (지금 ${cards.filter(isDue).length}개)`
+    : `등록된 문장 ${cards.length}개를 모두 섞어서 내요. 복습 일정도 함께 갱신돼요.`;
+}
+
 const rateVal = () => ($('#rate-val').textContent = `(${settings.rate.toFixed(1)}x)`);
 $('#tts-rate').value = settings.rate;
 rateVal();
@@ -420,6 +437,7 @@ $('#import-file').addEventListener('change', async (e) => {
       cards = cards.concat(normalized.filter((c) => !ids.has(c.id)));
     }
     save();
+    stale = true;
     flash($('#settings-msg'), `불러오기 완료 (전체 ${cards.length}개)`);
   } catch {
     flash($('#settings-msg'), '올바른 백업 파일이 아닙니다.', true);
@@ -430,6 +448,7 @@ $('#reset-btn').addEventListener('click', () => {
   if (!confirm('모든 문장과 학습 기록을 삭제합니다. 계속할까요?')) return;
   cards = [];
   save();
+  stale = true;
   flash($('#settings-msg'), '초기화했습니다.');
 });
 
@@ -437,3 +456,4 @@ $('#reset-btn').addEventListener('click', () => {
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
 
 renderWriteCount();
+enterStudy();

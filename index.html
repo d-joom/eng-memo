@@ -10,8 +10,8 @@
   <header>
     <h1>영작 암기장</h1>
     <nav>
-      <button class="tab active" data-tab="write">문장 등록</button>
-      <button class="tab" data-tab="study">문장 암기</button>
+      <button class="tab active" data-tab="study">문장 암기</button>
+      <button class="tab" data-tab="write">문장 등록</button>
       <button class="tab" data-tab="list">전체 리스트</button>
       <button class="tab" data-tab="settings">설정</button>
     </nav>
@@ -19,7 +19,7 @@
 
   <main>
     <!-- 문장 등록 -->
-    <section id="write" class="panel active">
+    <section id="write" class="panel">
       <form id="write-form">
         <input type="hidden" id="edit-id" />
         <label>한국어 (뜻)
@@ -43,30 +43,7 @@
     </section>
 
     <!-- 문장 암기 -->
-    <section id="study" class="panel">
-      <div id="study-start">
-        <div class="opt-label">암기 방식</div>
-        <div class="seg" data-setting="mode">
-          <button data-value="card">카드식</button>
-          <button data-value="type">입력식</button>
-        </div>
-        <p class="desc" id="mode-desc"></p>
-
-        <div id="dir-group">
-          <div class="opt-label">카드 앞면</div>
-          <div class="seg" data-setting="dir">
-            <button data-value="ko">한국어</button>
-            <button data-value="en">영어</button>
-          </div>
-        </div>
-
-        <p class="stats" id="due-info"></p>
-        <div class="row wrap">
-          <button id="start-due">오늘 복습 시작</button>
-          <button id="start-all" class="ghost">전체 랜덤</button>
-        </div>
-      </div>
-
+    <section id="study" class="panel active">
       <div id="study-card" class="hidden">
         <p class="progress" id="progress"></p>
         <div class="card-box" id="card-box">
@@ -98,13 +75,16 @@
             <button id="mark-right" class="good">맞음</button>
           </div>
         </div>
-        <button id="quit-study" class="link">그만하기</button>
       </div>
 
       <div id="study-done" class="hidden">
-        <p class="big">🎉 끝!</p>
+        <p class="big" id="done-icon"></p>
         <p id="done-summary"></p>
-        <button id="back-study">돌아가기</button>
+        <div class="row wrap center">
+          <button id="go-write" class="ghost hidden">문장 등록하러 가기</button>
+          <button id="again-due" class="hidden">다시 하기</button>
+          <button id="again-all" class="ghost hidden">전체 랜덤으로 더 하기</button>
+        </div>
       </div>
     </section>
 
@@ -117,6 +97,30 @@
 
     <!-- 설정 -->
     <section id="settings" class="panel">
+      <h2>암기 설정</h2>
+      <div class="opt-label">암기 방식</div>
+      <div class="seg" data-setting="mode">
+        <button data-value="card">카드식</button>
+        <button data-value="type">입력식</button>
+      </div>
+      <p class="desc" id="mode-desc"></p>
+
+      <div id="dir-group">
+        <div class="opt-label">카드 앞면</div>
+        <div class="seg" data-setting="dir">
+          <button data-value="ko">한국어</button>
+          <button data-value="en">영어</button>
+        </div>
+      </div>
+
+      <div class="opt-label">출제 범위</div>
+      <div class="seg" data-setting="scope">
+        <button data-value="due">오늘 복습할 문장</button>
+        <button data-value="all">전체 랜덤</button>
+      </div>
+      <p class="desc" id="scope-desc"></p>
+
+      <h2>데이터</h2>
       <p class="desc">데이터는 이 기기의 브라우저에만 저장됩니다. 브라우저 데이터(쿠키 등)를 삭제하면 초기화되니 필요하면 백업해 두세요.</p>
       <div class="row wrap">
         <button id="export-btn">백업 내보내기</button>
