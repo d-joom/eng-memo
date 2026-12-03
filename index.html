@@ -10,15 +10,15 @@
   <header>
     <h1>영작 암기장</h1>
     <nav>
-      <button class="tab active" data-tab="write">작문</button>
-      <button class="tab" data-tab="study">암기</button>
-      <button class="tab" data-tab="list">목록</button>
+      <button class="tab active" data-tab="write">문장 등록</button>
+      <button class="tab" data-tab="study">문장 암기</button>
+      <button class="tab" data-tab="list">전체 리스트</button>
       <button class="tab" data-tab="settings">설정</button>
     </nav>
   </header>
 
   <main>
-    <!-- 작문 -->
+    <!-- 문장 등록 -->
     <section id="write" class="panel active">
       <form id="write-form">
         <input type="hidden" id="edit-id" />
@@ -35,31 +35,48 @@
           <button type="button" id="speak-en" class="ghost">🔊 듣기</button>
           <span class="spacer"></span>
           <button type="button" id="cancel-edit" class="ghost hidden">취소</button>
-          <button type="submit" id="save-btn">저장</button>
+          <button type="submit" id="save-btn">등록</button>
         </div>
       </form>
       <p id="write-msg" class="msg"></p>
-
-      <h2>최근 추가</h2>
-      <ul id="recent" class="cards"></ul>
+      <p class="stats" id="write-count"></p>
     </section>
 
-    <!-- 암기 -->
+    <!-- 문장 암기 -->
     <section id="study" class="panel">
       <div id="study-start">
+        <div class="opt-label">암기 방식</div>
+        <div class="seg" data-setting="mode">
+          <button data-value="card">카드식</button>
+          <button data-value="type">입력식</button>
+        </div>
+        <p class="desc" id="mode-desc"></p>
+
+        <div id="dir-group">
+          <div class="opt-label">카드 앞면</div>
+          <div class="seg" data-setting="dir">
+            <button data-value="ko">한국어</button>
+            <button data-value="en">영어</button>
+          </div>
+        </div>
+
         <p class="stats" id="due-info"></p>
         <div class="row wrap">
           <button id="start-due">오늘 복습 시작</button>
-          <button id="start-all" class="ghost">전체 랜덤 복습</button>
+          <button id="start-all" class="ghost">전체 랜덤</button>
         </div>
-        <label class="inline"><input type="checkbox" id="opt-reverse" /> 영→한 모드 (영어 보고 뜻 떠올리기)</label>
       </div>
 
       <div id="study-card" class="hidden">
         <p class="progress" id="progress"></p>
-        <div class="card-box">
+        <div class="card-box" id="card-box">
           <div class="prompt" id="prompt"></div>
+          <div class="back hidden" id="back"></div>
           <div class="note-line" id="card-note"></div>
+        </div>
+
+        <div id="flip-area">
+          <button id="flip-btn" class="full">뒤집기 (Space)</button>
         </div>
 
         <div id="typing-area">
@@ -75,7 +92,7 @@
         <div id="reveal-area" class="hidden">
           <div class="result" id="result"></div>
           <div class="row">
-            <button id="speak-answer" class="ghost">🔊 듣기</button>
+            <button id="speak-answer" class="ghost">🔊</button>
             <span class="spacer"></span>
             <button id="mark-wrong" class="bad">틀림</button>
             <button id="mark-right" class="good">맞음</button>
@@ -91,25 +108,24 @@
       </div>
     </section>
 
-    <!-- 목록 -->
+    <!-- 전체 리스트 -->
     <section id="list" class="panel">
-      <div class="row">
-        <input id="search" type="search" placeholder="검색 (한국어/영어/메모)" />
-      </div>
+      <input id="search" type="search" placeholder="검색 (한국어/영어/메모)" />
       <p class="stats" id="list-info"></p>
       <ul id="all-list" class="cards"></ul>
     </section>
 
     <!-- 설정 -->
     <section id="settings" class="panel">
-      <p class="desc">데이터는 이 기기의 브라우저(localStorage)에만 저장됩니다. 브라우저 데이터를 삭제하면 사라지니 가끔 백업해 두세요.</p>
+      <p class="desc">데이터는 이 기기의 브라우저에만 저장됩니다. 브라우저 데이터(쿠키 등)를 삭제하면 초기화되니 필요하면 백업해 두세요.</p>
       <div class="row wrap">
-        <button id="export-btn">백업 파일 내보내기</button>
+        <button id="export-btn">백업 내보내기</button>
         <label class="button ghost">백업 불러오기<input type="file" id="import-file" accept=".json,application/json" hidden /></label>
       </div>
-      <label>발음 속도
+      <label>발음 속도 <span id="rate-val"></span>
         <input type="range" id="tts-rate" min="0.5" max="1.5" step="0.1" />
       </label>
+      <label class="inline"><input type="checkbox" id="auto-speak" /> 정답 확인 시 자동으로 발음 듣기</label>
       <hr />
       <button id="reset-btn" class="bad">모든 데이터 초기화</button>
       <p id="settings-msg" class="msg"></p>
