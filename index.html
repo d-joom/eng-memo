@@ -18,6 +18,15 @@
   <main>
     <!-- 문장 암기 -->
     <section id="study" class="panel active">
+      <div id="study-preview" class="hidden">
+        <div class="preview-head">
+          <div class="preview-title" id="preview-title"></div>
+          <p class="desc">퀴즈 전에 문장을 먼저 훑어보세요. 스피커 버튼으로 발음도 들을 수 있어요.</p>
+        </div>
+        <ul id="preview-list" class="cards"></ul>
+        <div class="sticky-cta"><button id="start-quiz" class="full">암기 퀴즈 시작</button></div>
+      </div>
+
       <div id="study-card" class="hidden">
         <div class="card-box" id="card-box">
           <div class="card-body">

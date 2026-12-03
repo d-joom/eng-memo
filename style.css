@@ -268,3 +268,22 @@ button:focus-visible { box-shadow: 0 0 0 3px rgba(109, 99, 255, 0.35); }
 .row-item.danger .ico svg { color: var(--bad); }
 .pill svg { width: 17px; height: 17px; vertical-align: -3px; margin-right: 4px; }
 button.small svg { width: 16px; height: 16px; vertical-align: -3px; }
+
+/* 오늘의 문장 미리 보기 */
+.preview-head { margin: 8px 2px 16px; }
+.preview-title { font-size: 1.3rem; font-weight: 800; }
+.preview-head .desc { margin: 4px 0 0; }
+.pv-row { display: flex; align-items: flex-start; gap: 12px; }
+.pv-num {
+  flex: 0 0 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: #fff; color: var(--primary); font-size: 0.8rem; font-weight: 800;
+}
+.pv-text { flex: 1; min-width: 0; }
+.pv-row button.small { flex: 0 0 auto; }
+#preview-list .ko.note { margin-left: 40px; }
+.sticky-cta {
+  position: sticky; bottom: calc(var(--tabbar-h) + 12px + env(safe-area-inset-bottom));
+  padding-top: 16px;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), #fff 40%);
+}

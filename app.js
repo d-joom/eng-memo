@@ -58,6 +58,7 @@ let cards = load();
 function save() { localStorage.setItem(KEY, JSON.stringify(cards)); }
 function saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
 
+const SPEAKER_SVG = '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const $ = (s) => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -175,7 +176,7 @@ function cardItem(c) {
       <span>${due}</span>
       <span>✔${c.right} ✘${c.wrong}</span>
       <span class="spacer"></span>
-      <button class="small ghost" data-act="speak" data-id="${c.id}" aria-label="발음 듣기"><svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+      <button class="small ghost" data-act="speak" data-id="${c.id}" aria-label="발음 듣기">${SPEAKER_SVG}</button>
       <button class="small ghost" data-act="edit" data-id="${c.id}">수정</button>
       <button class="small ghost" data-act="del" data-id="${c.id}">삭제</button>
     </div>
@@ -221,11 +222,13 @@ const goal = () => parseInt(settings.goal, 10) || 10;
 function getToday() {
   let t = null;
   try { t = JSON.parse(localStorage.getItem(TODAY_KEY)); } catch {}
-  if (!t || t.date !== dateKey()) t = { date: dateKey(), ids: [], done: [], right: 0, wrong: 0 };
+  if (!t || t.date !== dateKey()) t = { date: dateKey(), ids: [], done: [], seen: [], right: 0, wrong: 0 };
+  t.seen = t.seen || [];
   // 삭제된 문장 정리
   const exists = new Set(cards.map((c) => c.id));
   t.ids = t.ids.filter((id) => exists.has(id));
   t.done = t.done.filter((id) => exists.has(id));
+  t.seen = t.seen.filter((id) => exists.has(id));
   // 하루 목표만큼 채우기 (목표를 늘렸을 때도 반영)
   if (t.ids.length < goal()) t.ids = t.ids.concat(pickMore(t.ids, goal() - t.ids.length));
   saveToday(t);
@@ -257,9 +260,42 @@ function autoStart() {
   if (!cards.length) return showDone('📝', '아직 등록된 문장이 없어요.', { write: true });
   const t = getToday();
   const pending = t.ids.filter((id) => !t.done.includes(id));
-  if (pending.length) return startStudy(byIds(pending));
-  doneScreen();
+  if (!pending.length) return doneScreen();
+  // 아직 안 본 문장이 있으면 리스트로 먼저 보여주고, 퀴즈는 시작 버튼으로
+  const unseen = pending.filter((id) => !t.seen.includes(id));
+  if (unseen.length) return showPreview(byIds(unseen), t.seen.length > 0);
+  startStudy(byIds(pending));
 }
+
+// ----- 오늘의 문장 미리 보기 -----
+function showPreview(list, isExtra) {
+  show($('#study-card'), false);
+  show($('#study-done'), false);
+  show($('#study-preview'), true);
+  $('#preview-title').textContent = isExtra ? `추가된 문장 ${list.length}개` : `오늘의 문장 ${list.length}개`;
+  $('#preview-list').innerHTML = list.map((c, i) => `<li>
+    <div class="pv-row">
+      <span class="pv-num">${i + 1}</span>
+      <div class="pv-text">
+        <div class="en">${esc(c.en)}</div>
+        <div class="ko">${esc(c.ko)}</div>
+      </div>
+      <button class="small" data-speak="${c.id}" aria-label="발음 듣기">${SPEAKER_SVG}</button>
+    </div>
+    ${c.note ? `<div class="ko note">${esc(c.note)}</div>` : ''}
+  </li>`).join('');
+  window.scrollTo({ top: 0 });
+}
+$('#preview-list').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-speak]');
+  if (b) speak(cards.find((c) => c.id === b.dataset.speak)?.en);
+});
+$('#start-quiz').addEventListener('click', () => {
+  const t = getToday();
+  t.seen = [...new Set(t.seen.concat(t.ids))];
+  saveToday(t);
+  autoStart();
+});
 function doneScreen() {
   const t = getToday();
   const isCard = settings.mode === 'card';
@@ -269,6 +305,7 @@ function doneScreen() {
     { more: canMore, review: t.ids.length > 0 });
 }
 function showDone(icon, text, btns) {
+  show($('#study-preview'), false);
   show($('#study-card'), false);
   show($('#study-done'), true);
   $('#done-icon').textContent = icon;
@@ -307,7 +344,9 @@ function startStudy(list) {
   queue = shuffle([...list]);
   session = { total: queue.length, right: 0, wrong: 0, graded: new Set() };
   show($('#study-done'), false);
+  show($('#study-preview'), false);
   show($('#study-card'), true);
+  window.scrollTo({ top: 0 });
   const isCard = settings.mode === 'card';
   $('#mark-right').textContent = isCard ? '알았음' : '맞음';
   $('#mark-wrong').textContent = isCard ? '몰랐음' : '틀림';
