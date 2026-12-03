@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>영작 암기장</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>영작 암기장</h1>
+    <nav>
+      <button class="tab active" data-tab="write">작문</button>
+      <button class="tab" data-tab="study">암기</button>
+      <button class="tab" data-tab="list">목록</button>
+      <button class="tab" data-tab="settings">설정</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- 작문 -->
+    <section id="write" class="panel active">
+      <form id="write-form">
+        <input type="hidden" id="edit-id" />
+        <label>한국어 (뜻)
+          <textarea id="ko" rows="2" placeholder="예) 나는 매일 아침 커피를 마셔." required></textarea>
+        </label>
+        <label>영어 문장
+          <textarea id="en" rows="2" placeholder="예) I drink coffee every morning." required></textarea>
+        </label>
+        <label>메모 (선택)
+          <input id="note" type="text" placeholder="문법 포인트, 표현, 출처 등" />
+        </label>
+        <div class="row">
+          <button type="button" id="speak-en" class="ghost">🔊 듣기</button>
+          <span class="spacer"></span>
+          <button type="button" id="cancel-edit" class="ghost hidden">취소</button>
+          <button type="submit" id="save-btn">저장</button>
+        </div>
+      </form>
+      <p id="write-msg" class="msg"></p>
+
+      <h2>최근 추가</h2>
+      <ul id="recent" class="cards"></ul>
+    </section>
+
+    <!-- 암기 -->
+    <section id="study" class="panel">
+      <div id="study-start">
+        <p class="stats" id="due-info"></p>
+        <div class="row wrap">
+          <button id="start-due">오늘 복습 시작</button>
+          <button id="start-all" class="ghost">전체 랜덤 복습</button>
+        </div>
+        <label class="inline"><input type="checkbox" id="opt-reverse" /> 영→한 모드 (영어 보고 뜻 떠올리기)</label>
+      </div>
+
+      <div id="study-card" class="hidden">
+        <p class="progress" id="progress"></p>
+        <div class="card-box">
+          <div class="prompt" id="prompt"></div>
+          <div class="note-line" id="card-note"></div>
+        </div>
+
+        <div id="typing-area">
+          <textarea id="answer" rows="2" placeholder="영어로 작문해 보세요 (Enter: 확인)"></textarea>
+          <div class="row">
+            <button id="hint-btn" class="ghost">힌트</button>
+            <button id="giveup-btn" class="ghost">모르겠음</button>
+            <span class="spacer"></span>
+            <button id="check-btn">확인</button>
+          </div>
+        </div>
+
+        <div id="reveal-area" class="hidden">
+          <div class="result" id="result"></div>
+          <div class="row">
+            <button id="speak-answer" class="ghost">🔊 듣기</button>
+            <span class="spacer"></span>
+            <button id="mark-wrong" class="bad">틀림</button>
+            <button id="mark-right" class="good">맞음</button>
+          </div>
+        </div>
+        <button id="quit-study" class="link">그만하기</button>
+      </div>
+
+      <div id="study-done" class="hidden">
+        <p class="big">🎉 끝!</p>
+        <p id="done-summary"></p>
+        <button id="back-study">돌아가기</button>
+      </div>
+    </section>
+
+    <!-- 목록 -->
+    <section id="list" class="panel">
+      <div class="row">
+        <input id="search" type="search" placeholder="검색 (한국어/영어/메모)" />
+      </div>
+      <p class="stats" id="list-info"></p>
+      <ul id="all-list" class="cards"></ul>
+    </section>
+
+    <!-- 설정 -->
+    <section id="settings" class="panel">
+      <p class="desc">데이터는 이 기기의 브라우저(localStorage)에만 저장됩니다. 브라우저 데이터를 삭제하면 사라지니 가끔 백업해 두세요.</p>
+      <div class="row wrap">
+        <button id="export-btn">백업 파일 내보내기</button>
+        <label class="button ghost">백업 불러오기<input type="file" id="import-file" accept=".json,application/json" hidden /></label>
+      </div>
+      <label>발음 속도
+        <input type="range" id="tts-rate" min="0.5" max="1.5" step="0.1" />
+      </label>
+      <hr />
+      <button id="reset-btn" class="bad">모든 데이터 초기화</button>
+      <p id="settings-msg" class="msg"></p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
