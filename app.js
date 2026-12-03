@@ -58,6 +58,7 @@ let cards = load();
 function save() { localStorage.setItem(KEY, JSON.stringify(cards)); }
 function saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
 
+const FLAME_SVG = '<svg class="flame" viewBox="0 0 24 24"><path d="M12.5 1.5c.6 3.3-1.6 5.2-1.6 8 0 1.5 1 2.6 2.4 2.6 1.6 0 2.5-1.3 2.3-3.2 2.6 1.9 4.4 4.7 4.4 7.6 0 4.3-3.5 6.9-8 6.9s-8-2.6-8-6.6c0-4.4 3.7-7 5.3-10.4.8-1.7 1.4-3.3 3.2-4.9z"/></svg>';
 const SPEAKER_SVG = '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const $ = (s) => document.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -310,15 +311,28 @@ function doneScreen() {
   const t = getToday();
   const isCard = settings.mode === 'card';
   const canMore = pickMore(t.ids, 1).length > 0;
+  const met = !!getHistory()[t.date]?.met;
   showDone('🎉',
-    `오늘 ${t.done.length}문장 완료 · ${isCard ? '알았음' : '맞음'} ${t.right} · ${isCard ? '몰랐음' : '틀림'} ${t.wrong}`,
-    { more: canMore, review: t.ids.length > 0 });
+    `${t.done.length}문장 완료 · ${isCard ? '알았음' : '맞음'} ${t.right} · ${isCard ? '몰랐음' : '틀림'} ${t.wrong}`,
+    { more: canMore, review: t.ids.length > 0, stamp: met });
 }
 function showDone(icon, text, btns) {
   show($('#study-preview'), false);
   show($('#study-card'), false);
   show($('#study-done'), true);
-  $('#done-icon').textContent = icon;
+  const ring = $('#done-ring');
+  ring.classList.remove('stamp');
+  if (btns.stamp) {
+    $('#done-icon').innerHTML = FLAME_SVG;
+    void ring.offsetWidth; // 도장 애니메이션 다시 재생
+    ring.classList.add('stamp');
+    $('#done-title').textContent = '오늘 학습 완료!';
+    $('#done-streak').textContent = `${streakInfo().current}일 연속 학습 중`;
+  } else {
+    $('#done-icon').textContent = icon;
+    $('#done-title').textContent = '';
+    $('#done-streak').textContent = '';
+  }
   $('#done-summary').textContent = text;
   show($('#go-write'), !!btns.write);
   show($('#more-btn'), !!btns.more);
@@ -500,6 +514,7 @@ function grade(right) {
       save();
       t.done.push(c.id);
       saveToday(t);
+      recordHistory(t);
     }
   }
   if (!right) queue.push(current); // 틀린 문장은 끝에 한 번 더
@@ -545,6 +560,7 @@ function renderSettings() {
     ? '카드를 보고 떠올린 뒤 뒤집어서 확인하고, 알았는지 스스로 체크해요.'
     : '한국어 뜻을 보고 영어 문장을 직접 입력하면 단어 단위로 채점해 줘요.';
   show($('#dir-group'), isCard);
+  renderCalendar();
   $('#goal-desc').textContent =
     `매일 ${goal()}문장이 나와요. 복습할 문장을 먼저 내고, 남는 자리는 새 문장으로 채워요. 다 끝내면 ${MORE}개씩 더 공부할 수 있어요.`;
 }
@@ -558,7 +574,7 @@ $('#auto-speak').checked = settings.autoSpeak;
 $('#auto-speak').addEventListener('change', (e) => { settings.autoSpeak = e.target.checked; saveSettings(); });
 
 $('#export-btn').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify({ version: 1, exported: new Date().toISOString(), cards }, null, 2)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ version: 2, exported: new Date().toISOString(), cards, history: getHistory() }, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `english-memo-${new Date().toISOString().slice(0, 10)}.json`;
@@ -588,7 +604,18 @@ $('#import-file').addEventListener('change', async (e) => {
       cards = cards.concat(normalized.filter((c) => !ids.has(c.id)));
     }
     save();
+    if (data.history && typeof data.history === 'object') {
+      // 날짜별 기록 합치기 (달성한 날은 달성으로 유지)
+      const h = replace ? {} : getHistory();
+      for (const [d, v] of Object.entries(data.history)) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !v) continue;
+        h[d] = { ...v, met: !!(v.met || h[d]?.met) };
+      }
+      saveHistory(h);
+    }
     stale = true;
+    renderStreak();
+    renderCalendar();
     flash($('#settings-msg'), `불러오기 완료 (전체 ${cards.length}개)`);
   } catch {
     flash($('#settings-msg'), '올바른 백업 파일이 아닙니다.', true);
@@ -623,9 +650,89 @@ $('#reset-btn').addEventListener('click', () => {
   if (!confirm('모든 문장과 학습 기록을 삭제합니다. 계속할까요?')) return;
   cards = [];
   save();
+  localStorage.removeItem(TODAY_KEY);
+  localStorage.removeItem(HISTORY_KEY);
+  current = null;
   stale = true;
+  renderStreak();
+  renderCalendar();
   flash($('#settings-msg'), '초기화했습니다.');
 });
+
+// ===== 학습 기록 · 연속 학습(불꽃) =====
+// { 'YYYY-MM-DD': { done, right, wrong, goal, met } } — met: 그날 하루 목표 달성
+const HISTORY_KEY = 'english-memo-history';
+function getHistory() {
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || {}; }
+  catch { return {}; }
+}
+function saveHistory(h) { localStorage.setItem(HISTORY_KEY, JSON.stringify(h)); }
+const keyOf = (d) => d.toLocaleDateString('sv');
+const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+
+function recordHistory(t) {
+  const h = getHistory();
+  const prev = h[t.date] || {};
+  h[t.date] = { done: t.done.length, right: t.right, wrong: t.wrong, goal: goal(), met: !!prev.met || t.done.length >= goal() };
+  saveHistory(h);
+  renderStreak();
+}
+
+// current: 오늘(또는 오늘 아직이면 어제)까지 이어진 연속 일수 / best: 최장 연속 / total: 달성한 날 수
+function streakInfo() {
+  const h = getHistory();
+  const met = (d) => !!h[keyOf(d)]?.met;
+  const today = new Date();
+  const todayMet = met(today);
+  let d = todayMet ? today : addDays(today, -1);
+  let current = 0;
+  while (met(d)) { current++; d = addDays(d, -1); }
+  const days = Object.keys(h).filter((k) => h[k].met).sort();
+  let best = 0, run = 0, last = null;
+  for (const k of days) {
+    const cur = new Date(k + 'T00:00:00');
+    run = last && Math.round((cur - last) / DAY) === 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+    last = cur;
+  }
+  return { current, best, total: days.length, todayMet };
+}
+
+function renderStreak() {
+  const s = streakInfo();
+  $('#streak-num').textContent = s.current;
+  $('#streak-badge').classList.toggle('on', s.todayMet);
+  $('#streak-badge').title = s.todayMet ? `오늘 학습 완료 · ${s.current}일 연속` : `오늘 아직 학습 전 · ${s.current}일 연속`;
+}
+$('#streak-badge').addEventListener('click', () => showTab('settings'));
+
+// 설정 탭 달력
+let calMonth = new Date(); calMonth.setDate(1);
+function renderCalendar() {
+  const h = getHistory();
+  const y = calMonth.getFullYear(), m = calMonth.getMonth();
+  const now = new Date();
+  $('#cal-title').textContent = `${y}년 ${m + 1}월`;
+  $('#cal-next').disabled = y > now.getFullYear() || (y === now.getFullYear() && m >= now.getMonth());
+  const s = streakInfo();
+  $('#cal-stats').innerHTML =
+    `<div><b>${s.current}</b><span>현재 연속</span></div><div><b>${s.best}</b><span>최장 연속</span></div><div><b>${s.total}</b><span>총 학습일</span></div>`;
+  const first = new Date(y, m, 1).getDay();
+  const last = new Date(y, m + 1, 0).getDate();
+  const todayKey = keyOf(now);
+  let html = ['일', '월', '화', '수', '목', '금', '토'].map((w) => `<div class="cal-w">${w}</div>`).join('');
+  for (let i = 0; i < first; i++) html += '<div></div>';
+  for (let d = 1; d <= last; d++) {
+    const k = keyOf(new Date(y, m, d));
+    const rec = h[k];
+    const cls = ['cal-day', rec?.met ? 'met' : '', k === todayKey ? 'today' : ''].join(' ');
+    const tip = rec ? `${rec.done}문장 학습` : '';
+    html += `<div class="${cls}" title="${tip}">${rec?.met ? FLAME_SVG : ''}<span>${d}</span></div>`;
+  }
+  $('#cal-grid').innerHTML = html;
+}
+$('#cal-prev').addEventListener('click', () => { calMonth.setMonth(calMonth.getMonth() - 1); renderCalendar(); });
+$('#cal-next').addEventListener('click', () => { calMonth.setMonth(calMonth.getMonth() + 1); renderCalendar(); });
 
 // 일부 브라우저는 음성 목록을 늦게 불러옴
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
@@ -647,4 +754,5 @@ if (!settings.regOrderV1) {
 }
 
 renderWriteCount();
+renderStreak();
 enterStudy();

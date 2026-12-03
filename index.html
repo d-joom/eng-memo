@@ -12,7 +12,9 @@
   <header class="topbar">
     <span class="topbar-side"></span>
     <h1 id="page-title">문장 암기</h1>
-    <span class="topbar-side right" id="topbar-count"></span>
+    <span class="topbar-side right">
+      <button id="streak-badge" class="streak" aria-label="연속 학습"><svg class="flame" viewBox="0 0 24 24"><path d="M12.5 1.5c.6 3.3-1.6 5.2-1.6 8 0 1.5 1 2.6 2.4 2.6 1.6 0 2.5-1.3 2.3-3.2 2.6 1.9 4.4 4.7 4.4 7.6 0 4.3-3.5 6.9-8 6.9s-8-2.6-8-6.6c0-4.4 3.7-7 5.3-10.4.8-1.7 1.4-3.3 3.2-4.9z"/></svg><span id="streak-num">0</span></button>
+    </span>
   </header>
 
   <main>
@@ -69,7 +71,9 @@
       </div>
 
       <div id="study-done" class="hidden">
-        <div class="done-ring"><span id="done-icon"></span></div>
+        <div class="done-ring" id="done-ring"><span id="done-icon"></span></div>
+        <p class="done-title" id="done-title"></p>
+        <p class="done-streak" id="done-streak"></p>
         <p id="done-summary"></p>
         <div class="stack">
           <button id="more-btn" class="full hidden">+10개 더 공부하기</button>
@@ -117,6 +121,16 @@
 
     <!-- 설정 -->
     <section id="settings" class="panel">
+      <div class="group cal">
+        <div class="cal-head">
+          <button id="cal-prev" class="cal-nav" aria-label="이전 달">‹</button>
+          <span id="cal-title"></span>
+          <button id="cal-next" class="cal-nav" aria-label="다음 달">›</button>
+        </div>
+        <div class="cal-stats" id="cal-stats"></div>
+        <div class="cal-grid" id="cal-grid"></div>
+      </div>
+
       <div class="hero-card">
         <div class="hero-top"><span>암기 설정</span><span>STUDY</span></div>
         <div class="opt-label">암기 방식</div>

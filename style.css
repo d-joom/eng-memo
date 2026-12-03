@@ -287,3 +287,55 @@ button.small svg { width: 16px; height: 16px; vertical-align: -3px; }
   padding-top: 16px;
   background: linear-gradient(to bottom, rgba(255, 255, 255, 0), #fff 40%);
 }
+
+/* ===== 불꽃 (연속 학습) ===== */
+svg.flame { fill: currentColor; stroke: none; }
+.topbar-side.right { display: flex; justify-content: flex-end; width: auto; min-width: 40px; }
+.streak {
+  display: flex; align-items: center; gap: 3px;
+  height: 32px; padding: 0 10px 0 8px; border-radius: 999px;
+  background: var(--panel); color: #c4c6d8;
+  font-size: 0.85rem; font-weight: 800;
+}
+.streak svg { width: 18px; height: 18px; }
+.streak #streak-num { color: var(--muted); }
+.streak.on { background: #fff3e6; color: #ff7a1a; }
+.streak.on #streak-num { color: #ff6a00; }
+
+/* 완료 도장 */
+.done-ring.stamp {
+  background: #fff3e6; color: #ff7a1a;
+  border: 3px dashed #ffb26b;
+  animation: stamp 0.45s cubic-bezier(.2, 1.6, .4, 1) both;
+}
+.done-ring.stamp svg { width: 56px; height: 56px; }
+@keyframes stamp {
+  0% { transform: scale(1.8) rotate(-18deg); opacity: 0; }
+  100% { transform: scale(1) rotate(-8deg); opacity: 1; }
+}
+.done-title { font-size: 1.3rem; font-weight: 800; margin: 4px 0 2px; }
+.done-title:empty, .done-streak:empty { display: none; }
+.done-streak { color: #ff6a00; font-weight: 700; margin: 0 0 10px; }
+
+/* 달력 */
+.cal { margin-top: 8px; padding: 16px 14px 12px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; font-weight: 800; padding: 0 4px; }
+.cal-nav {
+  width: 32px; height: 32px; border-radius: 50%;
+  background: #fff; color: var(--primary); font-size: 1.2rem; line-height: 1;
+}
+.cal-stats { display: flex; gap: 8px; margin: 14px 0 12px; }
+.cal-stats div { flex: 1; background: #fff; border-radius: 12px; padding: 8px 0; text-align: center; }
+.cal-stats b { display: block; font-size: 1.15rem; color: #ff6a00; }
+.cal-stats span { font-size: 0.7rem; color: var(--muted); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-w { text-align: center; font-size: 0.7rem; color: var(--muted); padding: 4px 0; }
+.cal-day {
+  position: relative; aspect-ratio: 1; border-radius: 10px;
+  display: grid; place-items: center;
+  font-size: 0.8rem; color: #6c6e88;
+}
+.cal-day.today { box-shadow: inset 0 0 0 2px var(--btn); }
+.cal-day.met { background: #fff3e6; color: #ff7a1a; }
+.cal-day.met svg { width: 60%; height: 60%; position: absolute; top: 12%; opacity: 0.9; }
+.cal-day.met span { position: absolute; bottom: 2px; font-size: 0.62rem; font-weight: 800; color: #ff6a00; }
