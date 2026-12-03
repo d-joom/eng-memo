@@ -8,7 +8,7 @@ const INTERVALS = [0, 1, 3, 7, 14, 30];
 const DAY = 24 * 60 * 60 * 1000;
 
 let settings = Object.assign(
-  { rate: 0.9, mode: 'card', dir: 'ko', goal: '10', autoSpeak: true },
+  { rate: 0.9, mode: 'type', dir: 'ko', goal: '10', autoSpeak: true },
   JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')
 );
 
@@ -406,8 +406,7 @@ function nextCard() {
     $('#flip-btn').focus();
     if (settings.dir === 'en' && settings.autoSpeak) speak(current.en);
   } else {
-    $('#answer').value = '';
-    $('#answer').focus();
+    buildWordInputs();
   }
 }
 
@@ -427,75 +426,111 @@ function flip() {
 $('#flip-btn').addEventListener('click', flip);
 $('#card-box').addEventListener('click', flip);
 
-// --- 입력식 ---
-// 비교용 정규화: 소문자, 따옴표 통일, 문장부호 제거
-function tokens(s) {
-  return s.toLowerCase().replace(/[’‘`]/g, "'").replace(/[^a-z0-9'\s-]/g, ' ').split(/\s+/).filter(Boolean);
+// --- 입력식 (단어별 입력칸) ---
+// 정답 문장을 단어 단위로 나눔: 앞뒤 문장부호는 칸 밖에 고정 표시
+function splitWords(en) {
+  return en.trim().split(/\s+/).map((tok) => {
+    const m = tok.match(/^([^A-Za-z0-9]*)(.*?)([^A-Za-z0-9]*)$/);
+    return m[2] ? { pre: m[1], word: m[2], post: m[3] } : { pre: tok, word: '', post: '' };
+  });
 }
-// LCS 기반 단어 단위 비교
-function diffWords(userStr, answerStr) {
-  const a = tokens(userStr), b = tokens(answerStr);
-  const dp = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
-  for (let i = a.length - 1; i >= 0; i--)
-    for (let j = b.length - 1; j >= 0; j--)
-      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-  const userOut = [], ansOut = [];
-  let i = 0, j = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) { userOut.push(esc(a[i])); ansOut.push(esc(b[j])); i++; j++; }
-    else if (dp[i + 1][j] >= dp[i][j + 1]) { userOut.push(`<span class="w-extra">${esc(a[i])}</span>`); i++; }
-    else { ansOut.push(`<span class="w-miss">${esc(b[j])}</span>`); j++; }
+const normWord = (w) => w.trim().toLowerCase().replace(/[’‘`]/g, "'");
+let words = [];
+const wordInputs = () => [...document.querySelectorAll('#word-inputs input')];
+
+function buildWordInputs() {
+  words = splitWords(current.en);
+  $('#word-inputs').innerHTML = words.map((t, i) => `<span class="wi">${esc(t.pre)}${t.word
+    ? `<span class="wbox"><input data-i="${i}" data-base="${Math.max(t.word.length, 2) + 2}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" style="width:${Math.max(t.word.length, 2) + 2}ch" /></span>`
+    : ''}${esc(t.post)}</span>`).join('');
+  show($('#typing-actions'), true);
+  wordInputs()[0]?.focus();
+}
+function focusBox(i) {
+  const box = wordInputs()[i];
+  if (box) { box.focus(); box.select(); }
+}
+const $wi = $('#word-inputs');
+// 입력이 정답보다 길어지면 칸도 같이 늘어남
+const fitBox = (el) => { el.style.width = `${Math.max(el.dataset.base, el.value.length + 2)}ch`; };
+$wi.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el.matches('input')) fitBox(el);
+  if (!el.matches('input') || !/\s/.test(el.value)) return;
+  // 스페이스 → 다음 칸 / 문장을 통째로 붙여넣으면 칸마다 나눠 넣기
+  const boxes = wordInputs();
+  const idx = boxes.indexOf(el);
+  const parts = el.value.split(/\s+/).filter(Boolean);
+  if (!parts.length) { el.value = ''; return; }
+  parts.forEach((p, k) => { const bx = boxes[idx + k]; if (bx) { bx.value = p.replace(/[.,!?;:]+$/, ''); fitBox(bx); } });
+  focusBox(Math.min(idx + parts.length, boxes.length - 1));
+});
+$wi.addEventListener('keydown', (e) => {
+  const el = e.target;
+  if (!el.matches('input') || el.readOnly) return;
+  const boxes = wordInputs(), idx = boxes.indexOf(el);
+  if (e.key === 'Enter' && !e.isComposing) {
+    e.preventDefault();
+    // 다음 빈 칸으로, 마지막 칸이면 채점
+    if (idx < boxes.length - 1 && !e.ctrlKey && !e.metaKey) focusBox(idx + 1);
+    else check(false);
+  } else if (e.key === 'Backspace' && el.value === '' && idx > 0) {
+    e.preventDefault(); focusBox(idx - 1);
+  } else if (e.key === 'ArrowLeft' && el.selectionStart === 0 && idx > 0) {
+    e.preventDefault(); focusBox(idx - 1);
+  } else if (e.key === 'ArrowRight' && el.selectionStart === el.value.length && idx < boxes.length - 1) {
+    e.preventDefault(); focusBox(idx + 1);
   }
-  while (i < a.length) userOut.push(`<span class="w-extra">${esc(a[i++])}</span>`);
-  while (j < b.length) ansOut.push(`<span class="w-miss">${esc(b[j++])}</span>`);
-  const exact = a.join(' ') === b.join(' ');
-  const score = b.length ? dp[0][0] / Math.max(a.length, b.length) : 0;
-  return { userHtml: userOut.join(' '), ansHtml: ansOut.join(' '), exact, score };
-}
+});
 
 function check(gaveUp) {
-  if (!current || settings.mode !== 'type') return;
-  const input = $('#answer').value.trim();
-  let html;
-  let suggestRight = false;
-  if (gaveUp || !input) {
-    html = `<div class="verdict ng">정답</div><div class="line">${esc(current.en)}</div>`;
-  } else {
-    const d = diffWords(input, current.en);
-    suggestRight = d.exact;
-    html = (d.exact
+  if (!current || settings.mode !== 'type' || $('#typing-actions').classList.contains('hidden')) return;
+  const boxes = wordInputs();
+  const answers = words.filter((t) => t.word).map((t) => t.word);
+  const empty = boxes.every((b) => !b.value.trim());
+  let correct = 0;
+  boxes.forEach((b, i) => {
+    b.readOnly = true;
+    const wrap = b.parentElement;
+    if (gaveUp || empty) {
+      b.value = answers[i];
+      fitBox(b);
+      wrap.classList.add('shown');
+      return;
+    }
+    const ok = normWord(b.value) === normWord(answers[i]);
+    if (ok) correct++;
+    wrap.classList.add(ok ? 'ok' : 'ng');
+    if (!ok) wrap.insertAdjacentHTML('beforeend', `<span class="fix">${esc(answers[i])}</span>`);
+  });
+  const all = !gaveUp && !empty && correct === answers.length;
+  const verdict = gaveUp || empty
+    ? '<div class="verdict ng">정답을 확인하세요</div>'
+    : all
       ? '<div class="verdict ok">정확해요! 👍</div>'
-      : `<div class="verdict ng">일치율 ${Math.round(d.score * 100)}%</div>`) +
-      `<div class="label">내 답</div><div class="line">${d.userHtml || '-'}</div>
-       <div class="label">정답</div><div class="line">${esc(current.en)}</div>` +
-      (d.exact ? '' : `<div class="label">빠진/다른 단어</div><div class="line">${d.ansHtml}</div>`);
-  }
+      : `<div class="verdict ng">${answers.length}단어 중 ${correct}개 맞음</div>`;
+  let html = `${verdict}<div class="label">정답</div><div class="line">${esc(current.en)}</div>`;
   if (current.note) html += `<div class="label">설명</div><div class="line note">${esc(current.note)}</div>`;
   $('#result').innerHTML = html;
-  show($('#typing-area'), false);
+  show($('#typing-actions'), false);
   show($('#reveal-area'), true);
   // 자동 판정을 강조하되, 반대 버튼으로 바꿀 수 있음
-  $('#mark-right').style.opacity = suggestRight ? 1 : 0.6;
-  $('#mark-wrong').style.opacity = suggestRight ? 0.6 : 1;
-  (suggestRight ? $('#mark-right') : $('#mark-wrong')).focus();
+  $('#mark-right').style.opacity = all ? 1 : 0.6;
+  $('#mark-wrong').style.opacity = all ? 0.6 : 1;
+  (all ? $('#mark-right') : $('#mark-wrong')).focus();
   if (settings.autoSpeak) speak(current.en);
 }
 $('#check-btn').addEventListener('click', () => check(false));
 $('#giveup-btn').addEventListener('click', () => check(true));
-$('#answer').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
-    e.preventDefault();
-    check(false);
-  }
-});
 $('#hint-btn').addEventListener('click', () => {
-  // 1단계: 각 단어 첫 글자 / 2단계: 단어 절반 공개
+  // 1단계: 각 단어 첫 글자 / 2단계: 단어 절반(홀수 번째) 공개 — 입력칸의 흐린 글씨로 표시
   if (!current) return;
   hintLevel++;
-  const hint = current.en.split(/\s+/)
-    .map((w, i) => (hintLevel >= 2 && i % 2 === 0 ? w : w.replace(/[A-Za-z]/g, (ch, k) => (k === 0 ? ch : '_'))))
-    .join(' ');
-  $('#card-note').textContent = `힌트: ${hint}`;
+  const answers = words.filter((t) => t.word).map((t) => t.word);
+  wordInputs().forEach((b, i) => {
+    const w = answers[i];
+    b.placeholder = hintLevel >= 2 && i % 2 === 0 ? w : w[0] + '·'.repeat(Math.max(w.length - 1, 0));
+  });
 });
 
 // --- 채점 ---
@@ -558,7 +593,7 @@ function renderSettings() {
   const isCard = settings.mode === 'card';
   $('#mode-desc').textContent = isCard
     ? '카드를 보고 떠올린 뒤 뒤집어서 확인하고, 알았는지 스스로 체크해요.'
-    : '한국어 뜻을 보고 영어 문장을 직접 입력하면 단어 단위로 채점해 줘요.';
+    : '한국어 뜻을 보고 단어마다 입력칸에 영어를 채우면 단어별로 채점해 줘요.';
   show($('#dir-group'), isCard);
   renderCalendar();
   $('#goal-desc').textContent =
@@ -750,6 +785,13 @@ if (!settings.regOrderV1) {
     if (t && !(t.done || []).length) localStorage.removeItem(TODAY_KEY);
   } catch {}
   settings.regOrderV1 = true;
+  saveSettings();
+}
+
+// 입력식이 기본이 된 뒤 한 번만: 기존 사용자도 입력식으로 전환
+if (!settings.typeDefaultV1) {
+  settings.mode = 'type';
+  settings.typeDefaultV1 = true;
   saveSettings();
 }
 

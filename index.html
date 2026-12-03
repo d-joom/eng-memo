@@ -48,13 +48,15 @@
         </div>
 
         <div id="typing-area">
-          <div class="section-label">영어로 작문하기</div>
-          <textarea id="answer" rows="3" placeholder="영어 문장을 입력하세요 (Enter: 확인)"></textarea>
-          <div class="chips">
-            <button id="hint-btn" class="pill">힌트</button>
-            <button id="giveup-btn" class="pill">모르겠음</button>
+          <div class="section-label">단어마다 입력하세요 · 스페이스로 다음 칸</div>
+          <div id="word-inputs" class="word-inputs"></div>
+          <div id="typing-actions">
+            <div class="chips">
+              <button id="hint-btn" class="pill">힌트</button>
+              <button id="giveup-btn" class="pill">모르겠음</button>
+            </div>
+            <button id="check-btn" class="full">확인</button>
           </div>
-          <button id="check-btn" class="full">확인</button>
         </div>
 
         <div id="reveal-area" class="hidden">
@@ -135,8 +137,8 @@
         <div class="hero-top"><span>암기 설정</span><span>STUDY</span></div>
         <div class="opt-label">암기 방식</div>
         <div class="seg" data-setting="mode">
-          <button data-value="card">카드식</button>
           <button data-value="type">입력식</button>
+          <button data-value="card">카드식</button>
         </div>
         <p class="desc" id="mode-desc"></p>
 
