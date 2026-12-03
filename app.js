@@ -8,7 +8,7 @@ const INTERVALS = [0, 1, 3, 7, 14, 30];
 const DAY = 24 * 60 * 60 * 1000;
 
 let settings = Object.assign(
-  { rate: 0.9, mode: 'card', dir: 'ko', scope: 'due', autoSpeak: true },
+  { rate: 0.9, mode: 'card', dir: 'ko', goal: '10', autoSpeak: true },
   JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')
 );
 
@@ -209,23 +209,64 @@ let hintLevel = 0;
 let flipped = false;
 
 let stale = false; // 설정/데이터가 바뀌면 다음에 암기 탭을 열 때 새로 출제
+let practice = false; // true = 오늘 문장 다시 복습 (단계/기록은 바뀌지 않음)
+const MORE = 10;
 
-// 암기 탭에 들어오면 진행 중인 세션을 이어가고, 없으면 설정값대로 바로 출제
+// ----- 오늘의 학습 세트 -----
+// { date, ids: 오늘 배정된 문장, done: 오늘 채점 끝난 문장, right, wrong }
+const TODAY_KEY = 'english-memo-today';
+const dateKey = () => new Date().toLocaleDateString('sv'); // YYYY-MM-DD
+const goal = () => parseInt(settings.goal, 10) || 10;
+
+function getToday() {
+  let t = null;
+  try { t = JSON.parse(localStorage.getItem(TODAY_KEY)); } catch {}
+  if (!t || t.date !== dateKey()) t = { date: dateKey(), ids: [], done: [], right: 0, wrong: 0 };
+  // 삭제된 문장 정리
+  const exists = new Set(cards.map((c) => c.id));
+  t.ids = t.ids.filter((id) => exists.has(id));
+  t.done = t.done.filter((id) => exists.has(id));
+  // 하루 목표만큼 채우기 (목표를 늘렸을 때도 반영)
+  if (t.ids.length < goal()) t.ids = t.ids.concat(pickMore(t.ids, goal() - t.ids.length));
+  saveToday(t);
+  return t;
+}
+function saveToday(t) { localStorage.setItem(TODAY_KEY, JSON.stringify(t)); }
+
+// 새로 배정할 문장 고르기: ① 복습 날짜가 된 문장(오래된 순) ② 새 문장(랜덤) ③ 나머지(복습일 가까운 순)
+function pickMore(taken, n) {
+  const used = new Set(taken);
+  const rest = cards.filter((c) => !used.has(c.id));
+  const dueReview = rest.filter((c) => c.box > 0 && isDue(c)).sort((a, b) => a.due - b.due);
+  const fresh = shuffle(rest.filter((c) => c.box === 0));
+  const later = rest.filter((c) => c.box > 0 && !isDue(c)).sort((a, b) => a.due - b.due);
+  return [...dueReview, ...fresh, ...later].slice(0, n).map((c) => c.id);
+}
+const byIds = (ids) => ids.map((id) => cards.find((c) => c.id === id)).filter(Boolean);
+
+// 암기 탭에 들어오면 진행 중인 세션을 이어가고, 없으면 오늘 남은 문장을 바로 출제
 function enterStudy() {
   if (current && !stale) return;
-  autoStart(settings.scope);
+  autoStart();
 }
-function autoStart(scope) {
+function autoStart() {
   stale = false;
+  practice = false;
   current = null;
   queue = [];
-  const list = scope === 'all' ? cards : cards.filter(isDue);
-  if (list.length) return startStudy(list);
-  showDone(
-    cards.length ? '✅' : '📝',
-    cards.length ? '오늘 복습할 문장을 모두 끝냈어요!' : '아직 등록된 문장이 없어요.',
-    { write: !cards.length, all: cards.length > 0 }
-  );
+  if (!cards.length) return showDone('📝', '아직 등록된 문장이 없어요.', { write: true });
+  const t = getToday();
+  const pending = t.ids.filter((id) => !t.done.includes(id));
+  if (pending.length) return startStudy(byIds(pending));
+  doneScreen();
+}
+function doneScreen() {
+  const t = getToday();
+  const isCard = settings.mode === 'card';
+  const canMore = pickMore(t.ids, 1).length > 0;
+  showDone('🎉',
+    `오늘 ${t.done.length}문장 완료 · ${isCard ? '알았음' : '맞음'} ${t.right} · ${isCard ? '몰랐음' : '틀림'} ${t.wrong}`,
+    { more: canMore, review: t.ids.length > 0 });
 }
 function showDone(icon, text, btns) {
   show($('#study-card'), false);
@@ -233,12 +274,26 @@ function showDone(icon, text, btns) {
   $('#done-icon').textContent = icon;
   $('#done-summary').textContent = text;
   show($('#go-write'), !!btns.write);
-  show($('#again-due'), !!btns.again);
-  show($('#again-all'), !!btns.all);
+  show($('#more-btn'), !!btns.more);
+  show($('#review-btn'), !!btns.review);
 }
 $('#go-write').addEventListener('click', () => showTab('write'));
-$('#again-due').addEventListener('click', () => autoStart(settings.scope));
-$('#again-all').addEventListener('click', () => autoStart('all'));
+// +10개 더: 오늘 세트에 추가하고 바로 공부
+$('#more-btn').addEventListener('click', () => {
+  const t = getToday();
+  const add = pickMore(t.ids, MORE);
+  if (!add.length) return;
+  t.ids = t.ids.concat(add);
+  saveToday(t);
+  autoStart();
+});
+// 오늘 배정된 문장 전체 다시 복습 (연습 모드)
+$('#review-btn').addEventListener('click', () => {
+  const t = getToday();
+  stale = false;
+  practice = true;
+  startStudy(byIds(t.ids));
+});
 
 function shuffle(a) {
   for (let i = a.length - 1; i > 0; i--) {
@@ -269,7 +324,10 @@ function nextCard() {
   const front = isCard && settings.dir === 'en' ? current.en : current.ko;
 
   const retry = session.graded.has(current.id);
-  $('#progress').textContent = `${session.graded.size} / ${session.total}` + (retry ? ' · 틀린 문장 다시' : '');
+  let prog;
+  if (practice) prog = `다시 복습 ${session.graded.size} / ${session.total}`;
+  else { const t = getToday(); prog = `오늘 ${t.done.length} / ${t.ids.length}`; }
+  $('#progress').textContent = prog + (retry ? ' · 틀린 문장 다시' : '');
   $('#prompt').textContent = front;
   $('#back').innerHTML = '';
   show($('#back'), false);
@@ -382,13 +440,18 @@ function grade(right) {
   if (!current) return;
   const c = cards.find((x) => x.id === current.id);
   if (c && !session.graded.has(current.id)) {
-    // 세션의 첫 시도만 단계/기록에 반영
-    if (right) { c.box = Math.min(c.box + 1, INTERVALS.length - 1); c.right++; }
-    else { c.box = 1; c.wrong++; }
-    c.due = startOfToday() + INTERVALS[c.box] * DAY;
-    save();
     session.graded.add(current.id);
     right ? session.right++ : session.wrong++;
+    // 오늘 처음 채점하는 문장만 단계/기록에 반영 (다시 복습은 연습)
+    const t = getToday();
+    if (!practice && !t.done.includes(c.id)) {
+      if (right) { c.box = Math.min(c.box + 1, INTERVALS.length - 1); c.right++; t.right++; }
+      else { c.box = 1; c.wrong++; t.wrong++; }
+      c.due = startOfToday() + INTERVALS[c.box] * DAY;
+      save();
+      t.done.push(c.id);
+      saveToday(t);
+    }
   }
   if (!right) queue.push(current); // 틀린 문장은 끝에 한 번 더
   nextCard();
@@ -407,13 +470,10 @@ document.addEventListener('keydown', (e) => {
 });
 
 function finishStudy() {
-  const isCard = settings.mode === 'card';
   queue = [];
   current = null;
-  showDone('🎉',
-    `${session.right + session.wrong}문장 학습 · ${isCard ? '알았음' : '맞음'} ${session.right} · ${isCard ? '몰랐음' : '틀림'} ${session.wrong}`,
-    { again: settings.scope === 'all', all: settings.scope === 'due' }
-  );
+  practice = false;
+  doneScreen();
 }
 
 // ===== 설정 =====
@@ -436,9 +496,8 @@ function renderSettings() {
     ? '카드를 보고 떠올린 뒤 뒤집어서 확인하고, 알았는지 스스로 체크해요.'
     : '한국어 뜻을 보고 영어 문장을 직접 입력하면 단어 단위로 채점해 줘요.';
   show($('#dir-group'), isCard);
-  $('#scope-desc').textContent = settings.scope === 'due'
-    ? `복습 일정에 따라 오늘 볼 문장만 나와요. (지금 ${cards.filter(isDue).length}개)`
-    : `등록된 문장 ${cards.length}개를 모두 섞어서 내요. 복습 일정도 함께 갱신돼요.`;
+  $('#goal-desc').textContent =
+    `매일 ${goal()}문장이 나와요. 복습할 문장을 먼저 내고, 남는 자리는 새 문장으로 채워요. 다 끝내면 ${MORE}개씩 더 공부할 수 있어요.`;
 }
 
 const rateVal = () => ($('#rate-val').textContent = `(${settings.rate.toFixed(1)}x)`);
