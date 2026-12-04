@@ -153,7 +153,8 @@ textarea::placeholder, input::placeholder { color: #b4b6cc; }
   position: relative; z-index: 1;
 }
 .card-strip .progress { color: var(--primary); font-weight: 700; font-size: 0.9rem; margin: 0; }
-.note-line { font-size: 0.85rem; color: var(--muted); text-align: center; margin: 14px 0 4px; min-height: 1.2em; }
+.note-line { font-size: 0.85rem; color: var(--muted); text-align: center; margin: 14px 0 4px; }
+.note-line:empty { display: none; }
 #flip-area, #typing-area { margin-top: 18px; }
 #typing-area .section-label { margin-top: 0; }
 
@@ -371,3 +372,24 @@ svg.flame { fill: currentColor; stroke: none; }
 .tag-new { background: #eceeff; color: var(--primary); }
 .cards li .tag-new { background: #fff; }
 #card-tag { margin-bottom: 10px; }
+
+/* ===== 입력식: 카드를 작게 ===== */
+#study-card.mode-type #card-box { min-height: 0; }
+#study-card.mode-type .card-body { padding: 20px 20px 16px; }
+#study-card.mode-type .card-strip { padding: 9px 20px; }
+#study-card.mode-type #typing-area { margin-top: 14px; }
+#study-card.mode-type #typing-area .section-label { margin-bottom: 8px; }
+
+/* ===== 모바일 ===== */
+@media (max-width: 600px) {
+  main { padding-left: 14px; padding-right: 14px; }
+  .prompt { font-size: 1.2rem; }
+  .word-inputs { padding: 12px 10px; gap: 8px 4px; }
+  .wi { line-height: 38px; }
+  .wbox input { height: 38px; }
+}
+/* 키보드가 올라왔을 때: 탭바 숨기고, 아래 여백을 줘서 카드를 위로 올릴 수 있게 */
+body.kb-open .tabbar { display: none; }
+body.kb-open main { padding-bottom: 60vh; }
+body.kb-open .topbar { height: 48px; }
+body.kb-open #typing-area .section-label { display: none; }

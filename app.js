@@ -423,6 +423,7 @@ function startStudy(list) {
   $('#mark-right').textContent = isCard ? '알았음' : '맞음';
   $('#mark-wrong').textContent = isCard ? '몰랐음' : '틀림';
   show($('#key-hint'), isCard);
+  $('#study-card').classList.toggle('mode-type', !isCard);
   nextCard();
 }
 
@@ -502,7 +503,9 @@ function buildWordInputs() {
     ? `<span class="wbox"><input data-i="${i}" data-base="${Math.max(t.word.length, 2) + 2}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="next" style="width:${Math.max(t.word.length, 2) + 2}ch" /></span>`
     : ''}${esc(t.post)}</span>`).join('');
   show($('#typing-actions'), true);
-  wordInputs()[0]?.focus();
+  const boxes = wordInputs();
+  if (boxes.length) boxes[boxes.length - 1].setAttribute('enterkeyhint', 'done');
+  boxes[0]?.focus();
 }
 function focusBox(i) {
   const box = wordInputs()[i];
@@ -834,6 +837,33 @@ function renderCalendar() {
 }
 $('#cal-prev').addEventListener('click', () => { calMonth.setMonth(calMonth.getMonth() - 1); renderCalendar(); });
 $('#cal-next').addEventListener('click', () => { calMonth.setMonth(calMonth.getMonth() + 1); renderCalendar(); });
+
+// ===== 모바일 키보드 대응 =====
+// 입력칸에 포커스가 가면(키보드가 올라오면) 탭바를 숨기고, 문제 카드와 입력칸이 키보드 위에 같이 보이도록 스크롤
+const isTouch = matchMedia('(pointer: coarse)').matches;
+function keepQuizVisible() {
+  const el = document.activeElement;
+  if (!el || !el.closest('#word-inputs')) return;
+  const card = $('#card-box');
+  const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  const topbar = $('.topbar').getBoundingClientRect().bottom;
+  const cardTop = card.getBoundingClientRect().top;
+  const inputBottom = el.getBoundingClientRect().bottom;
+  if (cardTop < topbar || inputBottom > vh - 8) {
+    window.scrollBy({ top: cardTop - topbar - 8, behavior: 'smooth' });
+  }
+}
+document.addEventListener('focusin', (e) => {
+  if (!isTouch || !e.target.matches('input:not([type=checkbox]):not([type=range]), textarea')) return;
+  document.body.classList.add('kb-open');
+  setTimeout(keepQuizVisible, 300); // 키보드가 다 올라온 뒤
+});
+document.addEventListener('focusout', () => {
+  setTimeout(() => {
+    if (!document.activeElement?.matches('input, textarea')) document.body.classList.remove('kb-open');
+  }, 150);
+});
+if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (isTouch) keepQuizVisible(); });
 
 // 일부 브라우저는 음성 목록을 늦게 불러옴
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
