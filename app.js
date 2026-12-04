@@ -167,15 +167,13 @@ function deleteCard(id) {
   renderList();
 }
 function cardItem(c) {
-  const due = isDue(c) ? '오늘 복습' : `다음 복습 ${new Date(c.due).toLocaleDateString()}`;
   return `<li>
     <div class="en">${esc(c.en)}</div>
     <div class="ko">${esc(c.ko)}</div>
     ${c.note ? `<div class="ko note">${esc(c.note)}</div>` : ''}
     <div class="meta">
-      <span class="badge">${c.box}/${INTERVALS.length - 1}단계</span>
-      <span>${due}</span>
-      <span>✔${c.right} ✘${c.wrong}</span>
+      <span class="badge">${c.box ? '학습함' : '새 문장'}</span>
+      <span>맞음 ${c.right} · 틀림 ${c.wrong}</span>
       <span class="spacer"></span>
       <button class="small ghost" data-act="speak" data-id="${c.id}" aria-label="발음 듣기">${SPEAKER_SVG}</button>
       <button class="small ghost" data-act="edit" data-id="${c.id}">수정</button>
@@ -197,7 +195,7 @@ function renderList() {
   const list = [...cards]
     .sort((a, b) => b.created - a.created)
     .filter((c) => !q || [c.ko, c.en, c.note].some((t) => (t || '').toLowerCase().includes(q)));
-  $('#list-info').textContent = `전체 ${cards.length}개 · 오늘 복습 ${cards.filter(isDue).length}개` + (q ? ` · 검색 결과 ${list.length}개` : '');
+  $('#list-info').textContent = `전체 ${cards.length}개 · 학습한 문장 ${cards.filter((c) => c.box > 0).length}개` + (q ? ` · 검색 결과 ${list.length}개` : '');
   $('#all-list').innerHTML = list.length
     ? list.map(cardItem).join('')
     : `<li class="ko">${q ? '검색 결과가 없어요.' : '등록된 문장이 없어요. 문장 등록 탭에서 추가해 보세요.'}</li>`;
@@ -230,14 +228,20 @@ function getToday() {
     t = (t.done || []).length ? { ...t, newIds: [], revIds: t.ids, base: [...t.ids] } : null;
   }
   if (!t || t.date !== dateKey()) {
-    // 복습일이 된 문장은 전부 복습으로, 새 문장은 하루 목표 개수만큼 (등록 순서)
-    const rev = cards.filter((c) => c.box > 0 && isDue(c)).sort((a, b) => a.due - b.due).map((c) => c.id);
+    // 복습: 배운 문장 중 최대 10개 (자주 틀린 문장 위주) / 새 문장: 하루 목표 개수만큼 (등록 순서)
+    const rev = pickReview(REVIEW_MAX);
     t = { date: dateKey(), newIds: [], revIds: rev, base: [...rev], done: [], seen: [], right: 0, wrong: 0 };
   }
   t.seen = t.seen || [];
   // 삭제된 문장 정리
   const exists = new Set(cards.map((c) => c.id));
   for (const k of ['newIds', 'revIds', 'base', 'done', 'seen']) t[k] = t[k].filter((id) => exists.has(id));
+  // 예전 규칙으로 복습이 10개를 넘게 잡혔고 아직 안 풀었으면 다시 뽑기
+  if (t.revIds.length > REVIEW_MAX && !t.revIds.some((id) => t.done.includes(id))) {
+    const old = new Set(t.revIds);
+    t.revIds = pickReview(REVIEW_MAX, t.newIds);
+    t.base = t.base.filter((id) => !old.has(id)).concat(t.revIds);
+  }
   // 새 문장을 하루 목표만큼 채우기 (목표를 늘렸을 때도 반영)
   if (t.newIds.length < goal()) {
     const add = pickNew([...t.newIds, ...t.revIds], goal() - t.newIds.length);
@@ -261,6 +265,33 @@ function regOrder(a, b) {
   const [ga, va] = key(a), [gb, vb] = key(b);
   return ga - gb || va - vb;
 }
+// 복습 문장 고르기: 배운 문장 전체에서 가중치 랜덤으로 n개
+// 많이 틀린 문장·최근에 틀린 문장·이제 막 배운 문장일수록 잘 뽑히고,
+// 한 번도 안 틀린 문장도 낮은 확률로 뽑힘 (오래 안 본 문장은 조금씩 확률이 올라감)
+const REVIEW_MAX = 10;
+function reviewWeight(c) {
+  const days = c.last ? (Date.now() - c.last) / DAY : 7;
+  let w = 1;                                  // 기본 (안 틀린 문장도 가끔 나오게)
+  w += c.wrong * 3;                           // 틀린 횟수
+  if (c.lastWrong) w += 4;                    // 가장 최근에 틀림
+  if (c.right + c.wrong <= 1) w += 6;         // 이제 막 배운 문장 (첫 복습)
+  w += Math.min(days, 14) * 0.15;             // 오래 안 본 문장
+  return w;
+}
+function pickReview(n, exclude = []) {
+  const ex = new Set(exclude);
+  const pool = cards.filter((c) => c.box > 0 && !ex.has(c.id)).map((c) => ({ id: c.id, w: reviewWeight(c) }));
+  const out = [];
+  while (out.length < n && pool.length) {
+    let r = Math.random() * pool.reduce((s, p) => s + p.w, 0);
+    const i = pool.findIndex((p) => (r -= p.w) <= 0);
+    out.push(pool.splice(i === -1 ? pool.length - 1 : i, 1)[0].id);
+  }
+  // 틀린 횟수 많은 순으로 정렬해서 보여줌
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  return out.sort((a, b) => byId.get(b).wrong - byId.get(a).wrong);
+}
+
 // 새 문장 고르기: 아직 안 배운 문장을 등록 순서대로 (누가 처음 접속해도 같은 문장부터 시작)
 // 새 문장이 다 떨어지면 복습일이 가까운 문장으로 채움
 function pickNew(taken, n) {
@@ -305,7 +336,7 @@ function showPreview(list, isExtra, revSet) {
     <div class="pv-row">
       <span class="pv-num">${i + 1}</span>
       <div class="pv-text">
-        ${revSet.has(c.id) ? '<span class="rev-tag">복습</span>' : ''}<div class="en">${esc(c.en)}</div>
+        ${revSet.has(c.id) ? '<span class="tag tag-rev">복습</span>' : '<span class="tag tag-new">새 문장</span>'}<div class="en">${esc(c.en)}</div>
         <div class="ko">${esc(c.ko)}</div>
       </div>
       <button class="small" data-speak="${c.id}" aria-label="발음 듣기">${SPEAKER_SVG}</button>
@@ -416,6 +447,9 @@ function nextCard() {
   else { const t = getToday(); prog = `오늘 ${t.done.length} / ${t.ids.length}`; }
   $('#progress').textContent = prog + (retry ? ' · 틀린 문장 다시' : '');
   $('#prompt').textContent = front;
+  const isRev = getToday().revIds.includes(current.id);
+  $('#card-tag').textContent = isRev ? '복습' : '새 문장';
+  $('#card-tag').className = 'tag ' + (isRev ? 'tag-rev' : 'tag-new');
   $('#back').innerHTML = '';
   show($('#back'), false);
   $('#card-note').textContent = '';
@@ -574,6 +608,8 @@ function grade(right) {
       if (right) { c.box = Math.min(c.box + 1, INTERVALS.length - 1); c.right++; t.right++; }
       else { c.box = 1; c.wrong++; t.wrong++; }
       c.due = startOfToday() + INTERVALS[c.box] * DAY;
+      c.last = Date.now();
+      c.lastWrong = !right;
       save();
       t.done.push(c.id);
       saveToday(t);
@@ -627,7 +663,7 @@ function renderSettings() {
   show($('#dir-group'), isCard);
   renderCalendar();
   $('#goal-desc').textContent =
-    `매일 ${goal()}문장이 나와요. 복습할 문장을 먼저 내고, 남는 자리는 새 문장으로 채워요. 다 끝내면 ${MORE}개씩 더 공부할 수 있어요.`;
+    `매일 새 문장 ${goal()}개에 복습 문장이 최대 ${REVIEW_MAX}개 더해져요. 복습은 자주 틀린 문장 위주로 뽑고, 안 틀린 문장도 가끔 섞여요. 다 끝내면 ${MORE}개씩 더 공부할 수 있어요.`;
 }
 
 const rateVal = () => ($('#rate-val').textContent = `(${settings.rate.toFixed(1)}x)`);

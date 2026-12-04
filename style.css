@@ -362,7 +362,12 @@ svg.flame { fill: currentColor; stroke: none; }
 .wbox .fix { font-size: 0.8rem; line-height: 1.4; margin-top: 3px; color: #138a4f; font-weight: 700; }
 #typing-actions .chips { margin-top: 14px; }
 .grade-row #next-btn { flex: 1; width: auto; }
-.rev-tag {
-  display: inline-block; margin-bottom: 4px; padding: 1px 8px; border-radius: 6px;
-  background: #fff3e6; color: #ff6a00; font-size: 0.7rem; font-weight: 700;
+.tag {
+  display: inline-block; align-self: flex-start; margin-bottom: 6px; padding: 2px 9px; border-radius: 7px;
+  font-size: 0.72rem; font-weight: 700;
 }
+.tag:empty { display: none; }
+.tag-rev { background: #fff3e6; color: #ff6a00; }
+.tag-new { background: #eceeff; color: var(--primary); }
+.cards li .tag-new { background: #fff; }
+#card-tag { margin-bottom: 10px; }
