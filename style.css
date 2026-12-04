@@ -362,3 +362,7 @@ svg.flame { fill: currentColor; stroke: none; }
 .wbox .fix { font-size: 0.8rem; line-height: 1.4; margin-top: 3px; color: #138a4f; font-weight: 700; }
 #typing-actions .chips { margin-top: 14px; }
 .grade-row #next-btn { flex: 1; width: auto; }
+.rev-tag {
+  display: inline-block; margin-bottom: 4px; padding: 1px 8px; border-radius: 6px;
+  background: #fff3e6; color: #ff6a00; font-size: 0.7rem; font-weight: 700;
+}

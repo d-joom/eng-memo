@@ -216,7 +216,8 @@ let practice = false; // true = 오늘 문장 다시 복습 (단계/기록은 �
 const MORE = 10;
 
 // ----- 오늘의 학습 세트 -----
-// { date, ids: 오늘 배정된 문장, done: 오늘 채점 끝난 문장, right, wrong }
+// { date, newIds: 오늘의 새 문장(하루 목표 개수 + 더 공부한 것), revIds: 오늘 복습할 문장,
+//   ids: newIds + revIds, base: 처음 배정된 문장(이걸 다 끝내면 오늘 달성), done, seen, right, wrong }
 const TODAY_KEY = 'english-memo-today';
 const dateKey = () => new Date().toLocaleDateString('sv'); // YYYY-MM-DD
 const goal = () => parseInt(settings.goal, 10) || 10;
@@ -224,19 +225,32 @@ const goal = () => parseInt(settings.goal, 10) || 10;
 function getToday() {
   let t = null;
   try { t = JSON.parse(localStorage.getItem(TODAY_KEY)); } catch {}
-  if (!t || t.date !== dateKey()) t = { date: dateKey(), ids: [], done: [], seen: [], right: 0, wrong: 0 };
+  if (t && t.date === dateKey() && !t.newIds) {
+    // 예전 형식: 아직 안 풀었으면 새로 뽑고, 풀기 시작했으면 기존 문장을 복습으로 두고 새 문장 추가
+    t = (t.done || []).length ? { ...t, newIds: [], revIds: t.ids, base: [...t.ids] } : null;
+  }
+  if (!t || t.date !== dateKey()) {
+    // 복습일이 된 문장은 전부 복습으로, 새 문장은 하루 목표 개수만큼 (등록 순서)
+    const rev = cards.filter((c) => c.box > 0 && isDue(c)).sort((a, b) => a.due - b.due).map((c) => c.id);
+    t = { date: dateKey(), newIds: [], revIds: rev, base: [...rev], done: [], seen: [], right: 0, wrong: 0 };
+  }
   t.seen = t.seen || [];
   // 삭제된 문장 정리
   const exists = new Set(cards.map((c) => c.id));
-  t.ids = t.ids.filter((id) => exists.has(id));
-  t.done = t.done.filter((id) => exists.has(id));
-  t.seen = t.seen.filter((id) => exists.has(id));
-  // 하루 목표만큼 채우기 (목표를 늘렸을 때도 반영)
-  if (t.ids.length < goal()) t.ids = t.ids.concat(pickMore(t.ids, goal() - t.ids.length));
+  for (const k of ['newIds', 'revIds', 'base', 'done', 'seen']) t[k] = t[k].filter((id) => exists.has(id));
+  // 새 문장을 하루 목표만큼 채우기 (목표를 늘렸을 때도 반영)
+  if (t.newIds.length < goal()) {
+    const add = pickNew([...t.newIds, ...t.revIds], goal() - t.newIds.length);
+    t.newIds.push(...add);
+    t.base.push(...add);
+  }
+  t.ids = [...t.newIds, ...t.revIds];
   saveToday(t);
   return t;
 }
 function saveToday(t) { localStorage.setItem(TODAY_KEY, JSON.stringify(t)); }
+// 오늘 달성: 처음 배정된 새 문장 + 복습 문장을 모두 끝냄
+const todayMet = (t) => t.base.length > 0 && t.base.every((id) => t.done.includes(id));
 
 // 등록 순서: 기본 문장(seed.js 순서) → 직접 등록한 문장(등록한 순서)
 function regOrder(a, b) {
@@ -247,15 +261,14 @@ function regOrder(a, b) {
   const [ga, va] = key(a), [gb, vb] = key(b);
   return ga - gb || va - vb;
 }
-// 새로 배정할 문장 고르기: ① 복습 날짜가 된 문장(오래된 순) ② 새 문장(등록 순서) ③ 나머지(복습일 가까운 순)
-// 새 문장이 등록 순서라서 누가 처음 접속해도 같은 문장부터 시작함
-function pickMore(taken, n) {
+// 새 문장 고르기: 아직 안 배운 문장을 등록 순서대로 (누가 처음 접속해도 같은 문장부터 시작)
+// 새 문장이 다 떨어지면 복습일이 가까운 문장으로 채움
+function pickNew(taken, n) {
   const used = new Set(taken);
   const rest = cards.filter((c) => !used.has(c.id));
-  const dueReview = rest.filter((c) => c.box > 0 && isDue(c)).sort((a, b) => a.due - b.due);
   const fresh = rest.filter((c) => c.box === 0).sort(regOrder);
-  const later = rest.filter((c) => c.box > 0 && !isDue(c)).sort((a, b) => a.due - b.due);
-  return [...dueReview, ...fresh, ...later].slice(0, n).map((c) => c.id);
+  const later = rest.filter((c) => c.box > 0).sort((a, b) => a.due - b.due);
+  return [...fresh, ...later].slice(0, n).map((c) => c.id);
 }
 const byIds = (ids) => ids.map((id) => cards.find((c) => c.id === id)).filter(Boolean);
 
@@ -275,21 +288,24 @@ function autoStart() {
   if (!pending.length) return doneScreen();
   // 아직 안 본 문장이 있으면 리스트로 먼저 보여주고, 퀴즈는 시작 버튼으로
   const unseen = t.ids.filter((id) => !t.seen.includes(id));
-  if (unseen.length) return showPreview(byIds(unseen), t.seen.length > 0);
+  if (unseen.length) return showPreview(byIds(unseen), t.seen.length > 0, new Set(t.revIds));
   startStudy(byIds(pending));
 }
 
 // ----- 오늘의 문장 미리 보기 -----
-function showPreview(list, isExtra) {
+function showPreview(list, isExtra, revSet) {
   show($('#study-card'), false);
   show($('#study-done'), false);
   show($('#study-preview'), true);
-  $('#preview-title').textContent = isExtra ? `추가된 문장 ${list.length}개` : `오늘의 문장 ${list.length}개`;
-  $('#preview-list').innerHTML = list.map((c, i) => `<li>
+  const nNew = list.filter((c) => !revSet.has(c.id)).length, nRev = list.length - nNew;
+  $('#preview-title').textContent = isExtra
+    ? `추가된 문장 ${list.length}개`
+    : `오늘의 새 문장 ${nNew}개` + (nRev ? ` + 복습 ${nRev}개` : '');
+  $('#preview-list').innerHTML = list.map((c, i) => `<li class="${revSet.has(c.id) ? 'rev' : ''}">
     <div class="pv-row">
       <span class="pv-num">${i + 1}</span>
       <div class="pv-text">
-        <div class="en">${esc(c.en)}</div>
+        ${revSet.has(c.id) ? '<span class="rev-tag">복습</span>' : ''}<div class="en">${esc(c.en)}</div>
         <div class="ko">${esc(c.ko)}</div>
       </div>
       <button class="small" data-speak="${c.id}" aria-label="발음 듣기">${SPEAKER_SVG}</button>
@@ -311,7 +327,7 @@ $('#start-quiz').addEventListener('click', () => {
 function doneScreen() {
   const t = getToday();
   const isCard = settings.mode === 'card';
-  const canMore = pickMore(t.ids, 1).length > 0;
+  const canMore = pickNew(t.ids, 1).length > 0;
   const met = !!getHistory()[t.date]?.met;
   showDone('🎉',
     `${t.done.length}문장 완료 · ${isCard ? '알았음' : '맞음'} ${t.right} · ${isCard ? '몰랐음' : '틀림'} ${t.wrong}`,
@@ -343,9 +359,9 @@ $('#go-write').addEventListener('click', () => showTab('write'));
 // +10개 더: 오늘 세트에 추가하고 바로 공부
 $('#more-btn').addEventListener('click', () => {
   const t = getToday();
-  const add = pickMore(t.ids, MORE);
+  const add = pickNew(t.ids, MORE);
   if (!add.length) return;
-  t.ids = t.ids.concat(add);
+  t.newIds.push(...add);
   saveToday(t);
   autoStart();
 });
@@ -367,7 +383,7 @@ function shuffle(a) {
 function startStudy(list) {
   if (!list.length) return;
   queue = shuffle([...list]);
-  session = { total: queue.length, right: 0, wrong: 0, graded: new Set() };
+  session = { total: queue.length, right: 0, wrong: 0, graded: new Set(), retried: new Set() };
   show($('#study-done'), false);
   show($('#study-preview'), false);
   show($('#study-card'), true);
@@ -564,7 +580,8 @@ function grade(right) {
       recordHistory(t);
     }
   }
-  if (!right) queue.push(current); // 틀린 문장은 끝에 한 번 더
+  // 틀린 문장은 이번 회차 끝에 한 번만 더 (계속 틀려도 무한 반복하지 않음)
+  if (!right && !session.retried.has(current.id)) { session.retried.add(current.id); queue.push(current); }
   nextCard();
 }
 $('#mark-right').addEventListener('click', () => grade(true));
@@ -721,7 +738,7 @@ const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); r
 function recordHistory(t) {
   const h = getHistory();
   const prev = h[t.date] || {};
-  h[t.date] = { done: t.done.length, right: t.right, wrong: t.wrong, goal: goal(), met: !!prev.met || t.done.length >= goal() };
+  h[t.date] = { done: t.done.length, right: t.right, wrong: t.wrong, goal: goal(), met: !!prev.met || todayMet(t) };
   saveHistory(h);
   renderStreak();
 }
